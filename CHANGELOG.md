@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [v6.4.6] - 2026-12-02
+
+### Fixed
+
+-   Fixed array schemas with `minItems: 0` being faked with up to 20 items instead of the default 2 used when `minItems` is missing. Nested arrays with `minItems: 0` could otherwise grow the generated collection beyond the size that can be processed.
+
 ## [v6.4.5] - 2026-11-23
 
 ### Added
@@ -754,7 +760,9 @@ Newer releases follow the [Keep a Changelog](https://keepachangelog.com/en/1.0.0
 
 -   Base release
 
-[Unreleased]: https://github.com/postmanlabs/openapi-to-postman/compare/v6.4.5...HEAD
+[Unreleased]: https://github.com/postmanlabs/openapi-to-postman/compare/v6.4.6...HEAD
+
+[v6.4.6]: https://github.com/postmanlabs/openapi-to-postman/compare/v6.4.5...v6.4.6
 
 [v6.4.5]: https://github.com/postmanlabs/openapi-to-postman/compare/v6.4.4...v6.4.5
 

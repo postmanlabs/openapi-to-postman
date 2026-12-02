@@ -156,4 +156,31 @@ describe('JSON SCHEMA FAKER TESTS', function () {
     expect(fakedData.linkid).to.be.a('string');
     expect(fakedData.chartRef).to.be.a('string');
   });
+
+  describe('Array item count with minItems: 0', function () {
+    const itemSchema = { type: 'string', enum: ['value'] };
+
+    it('Should fake the same number of items for minItems: 0 as for a missing minItems', function () {
+      const withoutMinItems = schemaFaker({ type: 'array', maxItems: 255, items: itemSchema }),
+        withZeroMinItems = schemaFaker({ type: 'array', minItems: 0, maxItems: 255, items: itemSchema });
+
+      expect(withoutMinItems).to.have.lengthOf(2);
+      expect(withZeroMinItems).to.have.lengthOf(2);
+    });
+
+    it('Should not multiply items across nested arrays with minItems: 0', function () {
+      const nestedArray = (items) => {
+          return { type: 'array', minItems: 0, maxItems: 255, items };
+        },
+        fakedData = schemaFaker(nestedArray(nestedArray(nestedArray(nestedArray(itemSchema)))));
+
+      expect(_.flattenDeep(fakedData)).to.have.lengthOf(16);
+    });
+
+    it('Should keep honouring a positive minItems', function () {
+      const fakedData = schemaFaker({ type: 'array', minItems: 3, maxItems: 255, items: itemSchema });
+
+      expect(fakedData).to.have.lengthOf(3);
+    });
+  });
 });
