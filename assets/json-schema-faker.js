@@ -24282,8 +24282,9 @@ function extend() {
        * Hence we're keeping maxItems as minimum and valid as possible for schema faking (to lessen faked items)
        * Maximum allowed maxItems is set to 20, set by Json schema faker option.
        */
-      // Override minItems to defaultMinItems if no minItems present
-      if (typeof minItems !== 'number' && maxItems && maxItems >= optionAPI('defaultMinItems')) {
+      // Override minItems to defaultMinItems if no minItems present.
+      // minItems: 0 is the JSON Schema default, so it is treated the same as a missing minItems.
+      if ((typeof minItems !== 'number' || minItems === 0) && maxItems && maxItems >= optionAPI('defaultMinItems')) {
         minItems = optionAPI('defaultMinItems');
       }
 
