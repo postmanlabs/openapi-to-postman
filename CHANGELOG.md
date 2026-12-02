@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+-   Fixed array schemas with `minItems: 0` being faked with up to 20 items instead of the default 2 used when `minItems` is missing. Nested arrays with `minItems: 0` could otherwise grow the generated collection beyond the size that can be processed.
+
 ## [v6.4.5] - 2026-11-23
 
 ### Added
