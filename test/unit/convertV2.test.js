@@ -922,6 +922,75 @@ describe('The convert v2 Function', function() {
     });
   });
 
+  it('preserves matching URL-encoded request bodies in saved response examples (#791)', function (done) {
+    const formExample = (value) => { return { value }; },
+      specification = {
+        openapi: '3.0.3',
+        info: { title: 'Form examples', version: '1.0.0' },
+        paths: {
+          '/forms': {
+            post: {
+              requestBody: {
+                content: {
+                  'application/x-www-form-urlencoded': {
+                    schema: {
+                      type: 'object',
+                      required: ['name'],
+                      properties: {
+                        name: { type: 'string', description: 'Submitted name' },
+                        tags: { type: 'array', items: { type: 'string' } }
+                      }
+                    },
+                    encoding: { tags: { style: 'form', explode: true } },
+                    examples: {
+                      first: formExample({ name: 'first', tags: ['one', 'two'] }),
+                      second: { $ref: '#/components/examples/SecondForm' }
+                    }
+                  }
+                }
+              },
+              responses: {
+                200: {
+                  description: 'Success',
+                  content: {
+                    'application/json': {
+                      schema: { type: 'object' },
+                      examples: {
+                        first: formExample({ success: true }),
+                        second: formExample({ success: false })
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        components: {
+          examples: {
+            SecondForm: formExample({ name: 'second' })
+          }
+        }
+      };
+
+    Converter.convertV2({ type: 'json', data: specification }, { parametersResolution: 'Example' },
+      (err, result) => {
+        expect(err).to.be.null;
+        expect(result.result).to.be.true;
+        const item = result.output[0].data.item[0].item[0],
+          bodyFields = (body) => {
+            return body.urlencoded.map(({ key, value }) => { return [key, value]; });
+          },
+          firstFields = [['name', 'first'], ['tags', 'one'], ['tags', 'two']];
+
+        expect(bodyFields(item.request.body)).to.eql(firstFields);
+        expect(item.response).to.have.length(2);
+        expect(bodyFields(item.response[0].originalRequest.body)).to.eql(firstFields);
+        expect(bodyFields(item.response[1].originalRequest.body)).to.eql([['name', 'second']]);
+        done();
+      });
+  });
+
   it('[Github #117]- Should add the description in body params in case of urlencoded' +
   descriptionInBodyParams, function(done) {
     var openapi = fs.readFileSync(descriptionInBodyParams, 'utf8');

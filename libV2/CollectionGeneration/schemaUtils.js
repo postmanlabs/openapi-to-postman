@@ -2395,7 +2395,7 @@ let QUERYPARAM = 'query',
     };
   },
 
-  resolveUrlEncodedRequestBodyForPostmanRequest = (context, requestBodyContent) => {
+  resolveUrlEncodedRequestBodyForPostmanRequest = (context, requestBodyContent, exampleData) => {
     let bodyData = '',
       urlEncodedParams = [],
       requestBodyData = {
@@ -2414,15 +2414,15 @@ let QUERYPARAM = 'query',
       requestBodyContent.schema = resolveSchema(context, requestBodyContent.schema);
     }
 
-    resolvedBodyResult = resolveBodyData(context, requestBodyContent.schema);
-    resolvedBody =
-      resolvedBodyResult &&
-      Array.isArray(resolvedBodyResult.generatedBody) &&
-      resolvedBodyResult.generatedBody[0];
-
-    resolvedSchemaTypeObject = resolvedBodyResult && resolvedBodyResult.resolvedSchemaType;
-
-    resolvedBody && (bodyData = resolvedBody.request);
+    if (exampleData !== undefined) {
+      bodyData = exampleData;
+    }
+    else {
+      resolvedBodyResult = resolveBodyData(context, requestBodyContent, URLENCODED);
+      resolvedBody = _.get(resolvedBodyResult, 'generatedBody[0]');
+      resolvedSchemaTypeObject = resolvedBodyResult && resolvedBodyResult.resolvedSchemaType;
+      resolvedBody && (bodyData = resolvedBody.request);
+    }
 
     const encoding = requestBodyContent.encoding || {};
 
@@ -2438,7 +2438,7 @@ let QUERYPARAM = 'query',
           _.get(requestBodyContent, ['schema.properties', key], false);
       }
 
-      const param = encoding[key] || {};
+      const param = Object.assign({}, encoding[key]);
 
       param.name = key;
       param.schema = { type: getTypeOfContent(value) };
@@ -3233,7 +3233,10 @@ let QUERYPARAM = 'query',
 
       return {
         request: {
-          body: requestRawModeData
+          body: requestRawModeData,
+          urlEncodedExample: bodyData.requestContentType === URLENCODED &&
+            requestRawModeData !== ERR_BODY_TOO_LARGE && _.isPlainObject(requestBodyData) ?
+            requestBodyData : undefined
         },
         body: responseRawModeData,
         contentHeader: [{
@@ -3506,6 +3509,7 @@ let QUERYPARAM = 'query',
 
         let { body, contentHeader = [], bodyType, acceptHeader, name, exampleKey } = resolvedExample,
           resolvedRequestBody = _.get(resolvedExample, 'request.body'),
+          urlEncodedExample = _.get(resolvedExample, 'request.urlEncodedExample'),
           originalRequest,
           response,
           responseAuthHelper,
@@ -3528,6 +3532,13 @@ let QUERYPARAM = 'query',
         if (_.get(request, 'body.mode') === 'raw' && !_.isNil(resolvedRequestBody)) {
           requestBodyObj = {
             body: Object.assign({}, request.body, { raw: resolvedRequestBody })
+          };
+        }
+
+        if (_.get(request, 'body.mode') === 'urlencoded' && urlEncodedExample) {
+          requestBodyObj = {
+            body: resolveUrlEncodedRequestBodyForPostmanRequest(
+              context, requestContent[URLENCODED], urlEncodedExample).body
           };
         }
 
