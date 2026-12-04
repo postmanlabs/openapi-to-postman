@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+-   Preserve URL-encoded request example values when generating requests and paired saved responses.
+
 ## [v6.4.6] - 2026-12-02
 
 ### Fixed
