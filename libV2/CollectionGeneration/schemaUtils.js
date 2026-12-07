@@ -6,7 +6,10 @@ const schemaFaker = require('../../assets/json-schema-faker.js'),
   mergeAllOf = require('json-schema-merge-allof'),
   xmlFaker = require('../xmlSchemaFaker.js'),
   URLENCODED = 'application/x-www-form-urlencoded',
-  { DEFAULT_RESPONSE_CODE_IN_OAS } = require('../../lib/common/schemaUtilsCommon.js'),
+  {
+    DEFAULT_RESPONSE_CODE_IN_OAS,
+    getParameterDescription: getCommonParameterDescription
+  } = require('../../lib/common/schemaUtilsCommon.js'),
   { isOpenApi32, getDefaultMappingRedirect, getPathItemOperation, formatServerSentEvent,
     getQuerystringMediaType, getQuerystringExamples, expandQuerystringParameter: expandQuerystringSchema } =
     require('../../lib/common/oas32Utils.js'),
@@ -1844,26 +1847,16 @@ let QUERYPARAM = 'query',
 
   /**
    * Gets the description of the parameter.
-   * If the parameter is required, it prepends a `(Requried)` before the parameter description
+   * If the parameter is required, it prepends a `(Required)` before the parameter description
    * If the parameter type is enum, it appends the possible enum values
    * @param {object} context - Global context object controlling behavior
    * @param {object} parameter - input param for which description needs to be returned
    * @returns {string} description of the parameters
    */
   getParameterDescription = (context, parameter) => {
-    if (!_.isObject(parameter)) {
-      return '';
-    }
-
-    const requiredPrefix = (context && !context.enableTypeFetching && parameter.required ? '(Required) ' : ''),
-      desc = parameter.description || '';
-
-    let enumDescription = '';
-    if (parameter && parameter.schema && parameter.schema.enum && !(context && context.enableTypeFetching)) {
-      enumDescription = ' (This can only be one of ' + parameter.schema.enum + ')';
-    }
-
-    return requiredPrefix + desc + enumDescription;
+    return getCommonParameterDescription(parameter, {
+      includeRequiredAndEnum: !(context && context.enableTypeFetching)
+    });
   },
 
   /**

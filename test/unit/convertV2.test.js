@@ -3924,4 +3924,41 @@ describe('The convert v2 Function', function() {
       done();
     });
   });
+
+  it('[Github #820] Should format required enum parameter description without double spaces', function (done) {
+    const spec = {
+      openapi: '3.0.0',
+      info: { title: 'Enum Param Test V2', version: '1.0.0' },
+      paths: {
+        '/items': {
+          get: {
+            parameters: [
+              {
+                name: 'sort',
+                in: 'query',
+                description: 'Sort order',
+                schema: { type: 'string', enum: ['asc', 'desc'] }
+              },
+              {
+                name: 'filter',
+                in: 'query',
+                required: true,
+                schema: { type: 'string', enum: ['active', 'archived'] }
+              }
+            ],
+            responses: { '200': { description: 'OK' } }
+          }
+        }
+      }
+    };
+
+    Converter.convertV2({ type: 'json', data: spec }, {}, (err, conversionResult) => {
+      expect(err).to.be.null;
+      expect(conversionResult.result).to.equal(true);
+      const queryParams = conversionResult.output[0].data.item[0].item[0].request.url.query;
+      expect(queryParams[0].description.content).to.equal('Sort order (This can only be one of asc,desc)');
+      expect(queryParams[1].description.content).to.equal('(Required) (This can only be one of active,archived)');
+      done();
+    });
+  });
 });

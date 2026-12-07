@@ -2479,4 +2479,51 @@ describe('INTERFACE FUNCTION TESTS ', function () {
       });
     });
   });
+
+  describe('[Github #820] Parameter description enum support for OpenAPI 3.0 schema.enum', function () {
+    it('should include schema.enum in parameter descriptions without double spacing', function(done) {
+      const spec = {
+        openapi: '3.0.0',
+        info: { title: 'Enum Param Test', version: '1.0.0' },
+        paths: {
+          '/items': {
+            get: {
+              parameters: [
+                {
+                  name: 'sort',
+                  in: 'query',
+                  description: 'Sort order',
+                  schema: { type: 'string', enum: ['asc', 'desc'] }
+                },
+                {
+                  name: 'filter',
+                  in: 'query',
+                  required: true,
+                  schema: { type: 'string', enum: ['active', 'archived'] }
+                },
+                {
+                  name: 'X-Mode',
+                  in: 'header',
+                  required: true,
+                  description: 'Mode header',
+                  schema: { type: 'string', enum: ['fast', 'safe'] }
+                }
+              ],
+              responses: { '200': { description: 'OK' } }
+            }
+          }
+        }
+      };
+
+      Converter.convert({ type: 'json', data: spec }, {}, (err, conversionResult) => {
+        expect(err).to.be.null;
+        expect(conversionResult.result).to.equal(true);
+        const request = conversionResult.output[0].data.item[0].request;
+        expect(request.url.query[0].description).to.equal('Sort order (This can only be one of asc,desc)');
+        expect(request.url.query[1].description).to.equal('(Required) (This can only be one of active,archived)');
+        expect(request.header[0].description).to.equal('(Required) Mode header (This can only be one of fast,safe)');
+        done();
+      });
+    });
+  });
 });
