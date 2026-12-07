@@ -22,7 +22,8 @@ const _ = require('lodash'),
   ajvValidationError = require('../../lib/ajValidation/ajvValidationError.js'),
   { validateSchema } = require('../../lib/ajValidation/ajvValidation.js'),
   { formatDataPath, checkIsCorrectType, isKnownType,
-    getServersPathVars, DEFAULT_RESPONSE_CODE_IN_OAS } = require('../../lib/common/schemaUtilsCommon.js'),
+    getServersPathVars, DEFAULT_RESPONSE_CODE_IN_OAS,
+    getParameterDescription: getCommonParameterDescription } = require('../../lib/common/schemaUtilsCommon.js'),
 
   { findMatchingRequestFromSchema, isPmVariable } = require('./requestMatchingUtils.js'),
 
@@ -374,17 +375,13 @@ function assignParameterExamples (parameter) {
 
 /**
  * Gets the description of the parameter.
- * If the parameter is required, it prepends a `(Requried)` before the parameter description
+ * If the parameter is required, it prepends a `(Required)` before the parameter description
  * If the parameter type is enum, it appends the possible enum values
  * @param {object} parameter - input param for which description needs to be returned
  * @returns {string} description of the parameters
  */
 function getParameterDescription (parameter) {
-  if (!_.isObject(parameter)) {
-    return '';
-  }
-  return (parameter.required ? '(Required) ' : '') + (parameter.description || '') +
-    (parameter.enum ? ' (This can only be one of ' + parameter.enum + ')' : '');
+  return getCommonParameterDescription(parameter);
 }
 
 /**

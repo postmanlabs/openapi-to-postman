@@ -3505,4 +3505,36 @@ describe('getAuthHelper method - OAuth2 Flows', function() {
     expect(helperData.oauth2[0].key).to.be.equal('scope');
     expect(helperData.oauth2[0].value).to.be.equal('write:pets read:pets');
   });
+
+  describe('getParameterDescription', function() {
+    it('should include enum values from parameter.enum and parameter.schema.enum', function() {
+      expect(SchemaUtils.getParameterDescription({
+        name: 'sort',
+        description: 'Sort order',
+        schema: { type: 'string', enum: ['asc', 'desc'] }
+      })).to.equal('Sort order (This can only be one of asc,desc)');
+
+      expect(SchemaUtils.getParameterDescription({
+        description: 'Sort order',
+        enum: ['asc', 'desc']
+      })).to.equal('Sort order (This can only be one of asc,desc)');
+    });
+
+    it('should not add a double space when required is true and description is empty', function() {
+      expect(SchemaUtils.getParameterDescription({
+        name: 'sort',
+        required: true,
+        schema: { type: 'string', enum: ['asc', 'desc'] }
+      })).to.equal('(Required) (This can only be one of asc,desc)');
+    });
+
+    it('should ignore empty enum arrays and non-object inputs', function() {
+      expect(SchemaUtils.getParameterDescription({
+        name: 'sort',
+        description: 'Sort order',
+        schema: { type: 'string', enum: [] }
+      })).to.equal('Sort order');
+      expect(SchemaUtils.getParameterDescription(null)).to.equal('');
+    });
+  });
 });
