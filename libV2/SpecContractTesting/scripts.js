@@ -100,18 +100,12 @@ module.exports = {
    *
    * @param {Object} needs - variable the request uses -> why it would be empty, shown in the skip message
    * @param {String[]} [inputs] - the variables in `needs` that the caller sets
-   * @param {Boolean} [strict] - check every variable in `needs`, even one an environment override replaced
-   *   (a cleanup that must only run when its variable was set)
    * @returns {String[]} exec lines
    */
-  guard: (needs, inputs = [], strict = false) => {
+  guard: (needs, inputs = []) => {
     if (!Object.keys(needs).length) { return []; }
 
-    const isMissing = strict ?
-        ['  return value === undefined || value === null || value === "";'] :
-        ['  return (value === undefined || value === null || value === "") &&',
-          '    contractRequest.indexOf("{{" + name + "}}") !== -1;'],
-      failInputs = inputs.length ? [
+    const failInputs = inputs.length ? [
         `  ${JSON.stringify(inputs)}.filter(function (name) { return contractMissing.indexOf(name) !== -1; })`,
         '    .forEach(function (name) {',
         '      pm.test("Request | " + name + " is set", function () {',
@@ -120,14 +114,16 @@ module.exports = {
         '    });'
       ] : [];
 
-    return [`var contractNeeds = ${JSON.stringify(needs)};`].concat(
-      strict ? [] : [
-        '// An environment override may have replaced a variable; only the ones still in the request matter.',
-        'var contractRequest = JSON.stringify(pm.request.toJSON());'
-      ],
-      ['var contractMissing = Object.keys(contractNeeds).filter(function (name) {', '  var value = pm.variables.get(name);',
-        ''],
-      isMissing,
+    return [
+      `var contractNeeds = ${JSON.stringify(needs)};`,
+      '// An environment override may have replaced a variable; only the ones still in the request matter.',
+      'var contractRequest = JSON.stringify(pm.request.toJSON());',
+      'var contractMissing = Object.keys(contractNeeds).filter(function (name) {',
+      '  var value = pm.variables.get(name);',
+      '',
+      '  return (value === undefined || value === null || value === "") &&',
+      '    contractRequest.indexOf("{{" + name + "}}") !== -1;'
+    ].concat(
       [
         '});',
         'if (contractMissing.length) {',
@@ -195,43 +191,95 @@ module.exports = {
     `  pm.expect(pm.response.code, ${RECEIVED}).to.be.oneOf([401, 403]);`, '});'],
 
   /**
-   * Test that a request missing a required key is rejected.
+   * Post-response: once this request succeeded, send it again once per required key with that key left out,
+   * expecting a 4xx other than 401/403 (an auth rejection says nothing about the key). Each copy is the request
+   * as it was sent, so it has the same auth, headers and values, without the headers the runtime computed for
+   * it. A check is skipped when this request failed, or no longer sends the key. A create that wrongly
+   * succeeds isn't cleaned up.
    *
-   * @param {String} label - the key left out, e.g. `query "containerId"` or `body "name"`
+   * @param {Object[]} keys - { in: query|header, name, label } or { in: 'body', path: [field, ...], label }
    * @returns {String[]} exec lines
    */
-  expectMissingKeyRejected: (label) => {
-    return [`pm.test(${JSON.stringify(`Rejects a request without ${label} (4xx)`)}, function () {`,
-      `  pm.expect(pm.response.code, ${RECEIVED}).to.be.within(400, 499);`, '});'];
-  },
-
-  /**
-   * Post-response on a negative create: if the API wrongly accepted it, keep the new id so the
-   * next request can delete it.
-   *
-   * @param {String} variable - variable to keep the id in
-   * @param {String} path - lodash path of the id in the response body
-   * @returns {String[]} exec lines
-   */
-  captureCreated: (variable, path) => {
-    return [
+  rejectMissingKeys: (keys) => {
+    return keys.length ? [
       '',
-      '// Contract flow: if this was wrongly accepted, keep the new id so the next request deletes it.',
-      'if (pm.response.code >= 200 && pm.response.code < 300) {',
-      '  var created;',
-      `  try { created = require("lodash").get(pm.response.json(), ${JSON.stringify(path)}); } catch (e) {}`,
-      '  if (created !== undefined && created !== null) {',
-      `    pm.collectionVariables.set(${JSON.stringify(variable)}, created);`,
+      '// Each required key left out once: this request sent again without it, one after another.',
+      `var contractKeys = ${JSON.stringify(keys)};`,
+      'var contractSent = pm.request.toJSON();',
+      'var contractSucceeded = pm.response.code >= 200 && pm.response.code < 300;',
+      'var contractIs = function (entry, name, ignoreCase) {',
+      '  return !entry.disabled && (ignoreCase ? entry.key.toLowerCase() === name.toLowerCase() : entry.key === name);',
+      '};',
+      '// The request without the key, or undefined when it doesn\'t send it.',
+      'var contractWithout = function (key) {',
+      '  var url = new (require("postman-collection").Url)(pm.request.url.toString()),',
+      '    header = (contractSent.header || []).filter(function (entry) {',
+      '      return !entry.disabled && !/^(content-length|host|postman-token)$/i.test(entry.key);',
+      '    }),',
+      '    body = contractSent.body && JSON.parse(JSON.stringify(contractSent.body)),',
+      '    field = key.path && key.path[key.path.length - 1],',
+      '    sent = false,',
+      '    json,',
+      '    parent;',
+      '',
+      '  if (key.in === "query") {',
+      '    sent = url.query.count();',
+      '    url.query.remove(function (entry) { return contractIs(entry, key.name); });',
+      '    sent = sent !== url.query.count();',
       '  }',
-      '}'
-    ];
-  },
-
-  /**
-   * Post-response: clear a variable once used.
-   *
-   * @param {String} variable - variable
-   * @returns {String[]} exec lines
-   */
-  clear: (variable) => { return [`pm.collectionVariables.unset(${JSON.stringify(variable)});`]; }
+      '  else if (key.in === "header") {',
+      '    sent = header.some(function (entry) { return contractIs(entry, key.name, true); });',
+      '    header = header.filter(function (entry) { return !contractIs(entry, key.name, true); });',
+      '  }',
+      '  else if (body && (body.mode === "urlencoded" || body.mode === "formdata")) {',
+      '    sent = key.path.length === 1 && (body[body.mode] || []).some(function (entry) {',
+      '      return contractIs(entry, field);',
+      '    });',
+      '    body[body.mode] = (body[body.mode] || []).filter(function (entry) { return !contractIs(entry, field); });',
+      '  }',
+      '  else if (body && body.mode === "raw") {',
+      '    try { json = JSON.parse(body.raw); } catch (e) { json = undefined; }',
+      '    parent = key.path.length > 1 ? require("lodash").get(json, key.path.slice(0, -1)) : json;',
+      '    sent = Boolean(parent) && typeof parent === "object" && !Array.isArray(parent) &&',
+      '      Object.prototype.hasOwnProperty.call(parent, field);',
+      '    if (sent) {',
+      '      delete parent[field];',
+      '      body.raw = JSON.stringify(json, null, 2);',
+      '    }',
+      '  }',
+      '',
+      '  return sent ? { method: contractSent.method, url: url.toString(), header: header, body: body } : undefined;',
+      '};',
+      'var contractCheck = function (index) {',
+      '  var key = contractKeys[index];',
+      '',
+      '  if (!key) { return; }',
+      '  var name = "Request | Rejects a missing " + key.label + " (4xx, not 401/403)",',
+      '    variant = contractSucceeded ? contractWithout(key) : undefined;',
+      '',
+      '  if (!variant) {',
+      '    pm.test.skip(name, function () {});',
+      '',
+      '    return contractCheck(index + 1);',
+      '  }',
+      '  pm.sendRequest(variant, function (error, response) {',
+      '    pm.test(name, function () {',
+      '      if (error) { pm.expect.fail("the request failed: " + error.message); }',
+      '      var code = response.code,',
+      '        received = "received " + code + " " + response.status + ": " +',
+      '          response.text().replace(/\\s+/g, " ").slice(0, 300);',
+      '',
+      '      if (code === 401 || code === 403) {',
+      '        pm.expect.fail("rejected for auth (" + code + "), not for the missing key; check the credentials: " +',
+      '          received);',
+      '      }',
+      '      if (code >= 200 && code < 300) { pm.expect.fail("accepted without " + key.label + ": " + received); }',
+      '      pm.expect(code, received).to.be.within(400, 499);',
+      '    });',
+      '    contractCheck(index + 1);',
+      '  });',
+      '};',
+      'contractCheck(0);'
+    ] : [];
+  }
 };

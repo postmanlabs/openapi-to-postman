@@ -132,28 +132,31 @@ It's used internally. Spec order is never used anywhere.
 
 ## Collection (`collection.js`)
 
-Requests are emitted in four phases, numbered `1.`, `2.`, ... only once included (no gaps):
+Requests are emitted in three phases, numbered `1.`, `2.`, ... only once included (no gaps):
 
-1. **Requests**, every resource in order. Each step asserts `Request | Succeeds (2xx)` and saves the values later
-   steps need.
+1. **Requests**, every resource in order. Each step asserts `Request | Succeeds (2xx)`, saves the values later
+   steps need, and runs its missing-key checks (below).
 2. **No-token checks**, for every `GET` whose effective auth isn't `noauth` (or every `GET` when credential
    headers are given), sorted by key: sent with `noauth`, without credential headers and with the real linked
    ids, expecting 401 or 403. They run while the resources still exist, so a
    rejection can only be about the token.
-3. **Missing-key checks**, for every operation except deletes, alphabetically by key: each required key is left
-   out once and a 4xx is expected, `<METHOD /path> without query "containerId"` (or `header "x-socket-id"`,
-   `body "owner.accountId"`). Required keys (`requiredKeys`): query parameters; header parameters, except headers
-   the caller sends with `headers`; body fields from the schema's `required` lists, top level and in nested
-   objects, not inside arrays. Path parameters can't be left out of a URL, so they get none. The key is left out
-   after wiring (`omitKey`), since wiring an `<x>Id` re-enables its `<x>Type` sibling: a query or header entry
-   is disabled, a form field disabled, a JSON field deleted (unquoted placeholders kept).
-   A check is only added when the request actually sends the key; a nested field is only removed where the
-   example has its parent. A linked key left out isn't wired, so the guard doesn't wait for it. They run before
-   the teardown, so parent ids still exist. For a create whose resource has a delete linked to it, a
-   `DELETE … (clean up if created)` step follows; it runs only if the API wrongly accepted the request (the
-   check saves the new id as `leaked_<variable>`). Other operations that wrongly accept get no cleanup.
-   Deletes get no checks: a wrongly accepted one would remove the resource before the rest of the run.
-4. **Teardown**: deletes, each followed by a read expecting 404 (`deleted_<variable>`).
+3. **Teardown**: deletes, each followed by a read expecting 404 (`deleted_<variable>`).
+
+**Missing-key checks** (`scripts.rejectMissingKeys`), in the test script of every request step except deletes and
+404 checks: once the request succeeded, it's sent again with `pm.sendRequest` once per required key, with that key
+left out, one after another: `Request | Rejects a missing query "containerId" (4xx, not 401/403)` (or
+`header "x-socket-id"`, `body "owner.accountId"`). Each copy is `pm.request` as it was sent, so it has the same
+resolved values, auth (headers or query) and caller headers, without `Content-Length`, `Host` and `Postman-Token`,
+which the runtime computed for the original. A 401 or 403 fails as an auth rejection, a 2xx fails as accepted.
+A check is skipped when the request itself failed, or no longer sends the key (e.g. the user removed it). A
+create that wrongly succeeds isn't cleaned up. Deletes get no checks: a wrongly accepted one would remove the
+resource before the rest of the run.
+
+Required keys (`requiredKeys`): query parameters; header parameters, except headers the caller sends with
+`headers`; body fields from the schema's `required` lists, top level and in nested objects, not inside arrays.
+Path parameters can't be left out of a URL, so they get none. A key is listed only when the generated request
+sends it (`sendsKey`, after wiring); a nested field only where the example has its parent. Form bodies: top-level
+fields only.
 
 **A request is left out only when excluded, or when a linked value has no place in it** (e.g. an XML body),
 which is reported in `errors`. Every path parameter is linked or an input, so no request is sent with a
@@ -162,7 +165,7 @@ made-up id.
 **Wiring** (`useVariable`): path variables, or an inline `{{name}}` before a custom method; query and header
 entries (enabling the `<x>Type` sibling of a wired `<x>Id`); JSON body fields (non-string types unquoted): a
 top-level field is added if the example lacks it, a nested one is filled only where the example has its parent,
-in every item of an array; form bodies (`urlencoded`, `formdata`), top-level fields only. Optional query and header parameters are disabled unless a link fills
+in every item of an array, alongside unquoted placeholders from earlier links; form bodies (`urlencoded`, `formdata`), top-level fields only. Optional query and header parameters are disabled unless a link fills
 them.
 
 **Scripts** (`scripts.js`):
@@ -170,21 +173,20 @@ them.
 | Script | Where | Does |
 |---|---|---|
 | `overrideFromEnvironment` | collection pre-request | Replaces every value a request sends whose exact name has a non-empty environment value (see Environment overrides) |
-| `guard` | pre-request | Skips the request with a reason if a variable it still uses is undefined, null or empty (`0` counts as set); a missing input also fails `Request | <variable> is set`. A cleanup step checks its variable even if an override replaced it |
+| `guard` | pre-request | Skips the request with a reason if a variable it still uses is undefined, null or empty (`0` counts as set); a missing input also fails `Request | <variable> is set` |
 | `save` | test | On any 2xx, saves each value from the body and asserts `Request | Saved <variable> from the response` |
 | `expectSuccess` | test | `Request | Succeeds (2xx)` |
 | `markDeleted` | test | On 2xx, keeps the ids as `deleted_<variable>` and clears the originals |
 | `expectGone` | test | `Request | Deleted resource is gone (404)` |
 | `expectNoTokenRejected` | test | 401 or 403 |
-| `expectMissingKeyRejected` | test | `Rejects a request without <in> "<key>" (4xx)` |
-| `captureCreated`, `clear` | test | Keep and clear `leaked_<variable>` for the cleanup step |
+| `rejectMissingKeys` | test | The missing-key checks: `Request \| Rejects a missing <in> "<key>" (4xx, not 401/403)` |
 
 The converter's own contract test script (status declared, body matches schema) is kept on every request and teardown
-step; the no-token and missing-key checks don't have it.
+step; the no-token checks don't have it.
 
 **Request values:** the converter fills requests from the spec's examples, falling back to values generated
 from the schema (strings become `"string"`, numbers are random). This module only replaces linked values with
-`{{variable}}` and leaves keys out in missing-key checks.
+`{{variable}}`.
 
 **Other output details:** `headers` are sent on every request, replacing same-named spec headers; credential
 headers replace the spec's auth and are left out of the no-token checks. Item ids are `ct-${hash(stepId)}`. `info._postman_id` is derived from the spec hash.
@@ -271,8 +273,7 @@ chained or sent as the spec's example.
   booleans and JSON values stay typed; unquoted `{{placeholders}}` for non-string values are preserved. Empty
   environment values replace nothing. Disabled parameters aren't sent, so they aren't overridden.
 - **The guard then only checks variables still in the request,** so an overridden chained value doesn't need its
-  producer to succeed. A cleanup step (`… (clean up if created)`) stays strict and runs only when its variable is
-  set.
+  producer to succeed.
 - **Order,** highest first: `--env-var`, the environment, values saved during the run, the request's spec example.
 - **In postman-cli,** `spec contract-test` lists, before the run, the environment keys that replace a chained value,
   as the exact parameter name (`id`) or as the chained variable's own name (`specificationId`), from a local
@@ -285,8 +286,7 @@ chained or sent as the spec's example.
 This module only prepares for it: every generated script, request and collection level, is wrapped by
 `scripts.generatedBlock` between `// BEGIN postman spec contract-test (auto-generated: anything between these lines
 is rewritten on every run)`, then `// Add your code outside this block.`, and `// END postman spec contract-test` (`scripts.BLOCK_START`, a prefix callers match on,
-and `scripts.BLOCK_END`), and every request name is unique without its run number (a cleanup step
-names the check it follows: `DELETE /pets/{petId} (clean up if created without body "name")`). Keep both true when
+and `scripts.BLOCK_END`), and every request name is unique without its run number. Keep both true when
 adding steps or scripts; the invariant tests check them.
 
 The CLI does the rest (`lib/commands/spec/contract-collection.ts`):
@@ -320,7 +320,7 @@ The CLI does the rest (`lib/commands/spec/contract-collection.ts`):
 - **Invariants run on every fixture in that folder**, so a new fixture is covered automatically:
   - every linked value is saved before it's used, no input is declared as a collection variable, and both are guarded
   - every path id is linked
-  - no-token and missing-key checks run before any teardown delete; no-token checks send no auth
+  - no-token checks run before any teardown delete and send no auth
   - each 404 check follows a delete of the same resource; children are deleted before parents
   - the same run order and collection id however the spec is laid out
   - adding an unrelated endpoint doesn't change existing links

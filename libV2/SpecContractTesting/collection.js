@@ -1,5 +1,6 @@
 // Builds the contract-test requests from the converter's output: one numbered list in run order,
-// wired with the links, then no-token checks, missing-key checks and a children-first teardown.
+// wired with the links, then no-token checks and a children-first teardown. Missing-key checks run in the
+// scripts of the requests they leave keys out of.
 const _ = require('lodash'),
   { hash, flattenItems, requestKey, itemKey, toLodashPath } = require('./utils'),
   scripts = require('./scripts'),
@@ -14,6 +15,20 @@ const _ = require('lodash'),
   isIdParam = (op, param) => { return param.in === 'path' && param.name === op.idParam; },
 
   pathParts = (pointer) => { return String(pointer).split('/').filter(Boolean); },
+
+  // A JSON body may hold unquoted placeholders for non-string values (`"count": {{count}}`): they're read as
+  // marker strings, and written back unquoted.
+  UNQUOTED = '__ct_unquoted__',
+
+  parseBody = (raw) => {
+    return _.attempt(JSON.parse, raw.replace(/([:[,]\s*)\{\{([^{}]+)\}\}/g, (match, before, name) => {
+      return before + JSON.stringify(UNQUOTED + name);
+    }));
+  },
+
+  stringifyBody = (body) => {
+    return JSON.stringify(body, null, 2).replace(new RegExp(`"${UNQUOTED}([^"]+)"`, 'g'), '{{$1}}');
+  },
 
   // A parameter's schema type; for a body field at any depth, `*` being every item of an array.
   typeOf = (op, param) => {
@@ -100,7 +115,7 @@ const _ = require('lodash'),
     if (mode !== 'raw') { return false; }
 
     const placeholder = `__CT_VAR__${variable}__`,
-      body = _.attempt(JSON.parse, request.body.raw);
+      body = parseBody(request.body.raw);
     let placed = 0;
 
     // A top-level field is added if missing. A nested one is filled only where the example has its parent,
@@ -118,7 +133,7 @@ const _ = require('lodash'),
     if (_.isError(body)) { return false; }
     fill(body, parts);
     if (!placed) { return isTopLevel ? false : null; }
-    request.body.raw = JSON.stringify(body, null, 2).split(`"${placeholder}"`)
+    request.body.raw = stringifyBody(body).split(`"${placeholder}"`)
       .join(!type || type === 'string' ? `"${value}"` : value);
 
     return true;
@@ -156,56 +171,42 @@ const _ = require('lodash'),
     return `${key.in} "${key.in === 'body' ? key.path.split('/').filter(Boolean).join('.') : key.name}"`;
   },
 
-  // Whether a linked parameter is the key left out, or inside it.
-  isOmitted = (key, param) => {
-    if (param.in !== key.in) { return false; }
-    if (key.in === 'body') { return param.path === key.path || param.path.startsWith(`${key.path}/`); }
-
-    return key.in === 'header' ? param.name.toLowerCase() === key.name.toLowerCase() : param.name === key.name;
-  },
-
   /**
-   * Leaves a key out of a request. A nested body field is removed only where the example has its parent.
-   * Runs after wiring, which can re-enable a parameter (the `<x>Type` sibling of a wired `<x>Id`); unquoted
-   * placeholders for non-string values are kept as they are.
+   * Whether a request sends a key, so leaving it out would change something. A nested body field counts only
+   * where the example has its parent.
    *
    * @param {Object} request - request, after wiring
    * @param {Object} key - from requiredKeys
-   * @returns {Boolean} false when the request doesn't send the key, so leaving it out would change nothing
+   * @returns {Boolean} whether it's sent
    */
-  omitKey = (request, key) => {
-    const disable = (entries, name, ignoreCase) => {
-      const found = _.filter(entries, (entry) => {
+  sendsKey = (request, key) => {
+    const sent = (entries, name, ignoreCase) => {
+      return _.some(entries, (entry) => {
         return !entry.disabled && (ignoreCase ? entry.key.toLowerCase() === name.toLowerCase() : entry.key === name);
       });
-
-      found.forEach((entry) => { entry.disabled = true; });
-
-      return found.length > 0;
     };
 
-    if (key.in === 'query') { return disable(_.get(request, 'url.query'), key.name); }
-    if (key.in === 'header') { return disable(request.header, key.name, true); }
+    if (key.in === 'query') { return sent(_.get(request, 'url.query'), key.name); }
+    if (key.in === 'header') { return sent(request.header, key.name, true); }
 
     const mode = _.get(request, 'body.mode'),
-      parts = key.path.split('/').filter(Boolean);
+      parts = pathParts(key.path);
 
-    if (mode === 'urlencoded' || mode === 'formdata') {
-      return parts.length === 1 && disable(request.body[mode], parts[0]);
-    }
+    if (mode === 'urlencoded' || mode === 'formdata') { return parts.length === 1 && sent(request.body[mode], parts[0]); }
+    if (mode !== 'raw' || typeof request.body.raw !== 'string') { return false; }
 
-    const marker = '__ct_placeholder__',
-      raw = mode === 'raw' && typeof request.body.raw === 'string' ? request.body.raw.replace(
-        /([:[,]\s*)\{\{([^{}]+)\}\}/g, (match, before, name) => { return before + JSON.stringify(marker + name); }
-      ) : undefined,
-      body = raw === undefined ? undefined : _.attempt(JSON.parse, raw),
+    const body = parseBody(request.body.raw),
       parent = parts.length > 1 ? _.get(body, parts.slice(0, -1)) : body;
 
-    if (!_.isPlainObject(parent) || !_.has(parent, _.last(parts))) { return false; }
-    delete parent[_.last(parts)];
-    request.body.raw = JSON.stringify(body, null, 2).replace(new RegExp(`"${marker}([^"]+)"`, 'g'), '{{$1}}');
+    return _.isPlainObject(parent) && _.has(parent, _.last(parts));
+  },
 
-    return true;
+  // The keys a request sends, as the script that leaves them out reads them.
+  missingKeys = (request, keys) => {
+    return keys.filter((key) => { return sendsKey(request, key); }).map((key) => {
+      return Object.assign(key.in === 'body' ? { in: 'body', path: pathParts(key.path) } : _.clone(key),
+        { label: keyLabel(key) });
+    });
   },
 
   // Optional query and header parameters are not sent; wiring a link re-enables one. Headers the
@@ -307,30 +308,17 @@ const _ = require('lodash'),
       },
 
       // Numbered only once included, so left-out requests leave no gaps.
-      add = ({ item, needs }, stepId, label, test, skipReason) => {
+      add = ({ item, needs }, stepId, label, test) => {
         item.id = `ct-${hash(stepId)}`;
         item.name = `${requests.length + 1}. ${label}`;
-        // A cleanup (it has its own skip reason) only runs when its variable was really set.
         requests.push(withEvents(item, scripts.guard(_.zipObject(needs, needs.map((variable) => {
-          return skipReason || (inputs.has(variable) ? INPUT_REASON : SAVED_REASON);
-        })), needs.filter((variable) => { return inputs.has(variable); }), Boolean(skipReason)), test));
+          return inputs.has(variable) ? INPUT_REASON : SAVED_REASON;
+        })), needs.filter((variable) => { return inputs.has(variable); })), test));
       },
 
       savesFor = (op) => {
         return links.filter((link) => { return _.get(link, 'producer.operation') === op.key; })
           .map((link) => { return { variable: link.variable, path: savePath(link) }; });
-      },
-
-      // The delete that removes what `op` creates, and where its id is in the create response.
-      cleanupFor = (op) => {
-        const del = _.find(operations, (other) => {
-            return other.role === 'delete' && other.resource === op.resource && other.collectionPath === op.path;
-          }),
-          use = del && _.find(usesOf(del), ({ link, param }) => {
-            return isIdParam(del, param) && _.get(link, 'producer.operation') === op.key;
-          });
-
-        return use ? { op: del, variable: `leaked_${use.link.variable}`, path: savePath(use.link) } : null;
       },
 
       flowStep = (stepId) => {
@@ -346,11 +334,14 @@ const _ = require('lodash'),
         const deletedIds = usesOf(op).filter(({ param }) => { return isIdParam(op, param); })
           .map(({ link }) => { return link.variable; });
 
+        // Not for deletes, which would remove the resource before the rest of the run if wrongly accepted.
         add(prepared, stepId, `${op.method} ${op.path}${expect404 ? ' (expect 404)' : ''}`, testExec(prepared.item)
           .concat(
             expect404 ? scripts.expectGone : scripts.expectSuccess,
             scripts.save(expect404 ? [] : savesFor(op)),
-            op.role === 'delete' ? scripts.markDeleted(deletedIds) : []
+            op.role === 'delete' ? scripts.markDeleted(deletedIds) : [],
+            expect404 || op.method === 'DELETE' ? [] :
+              scripts.rejectMissingKeys(missingKeys(prepared.item.request, requiredKeys(op, headerNames)))
           ));
       },
 
@@ -366,38 +357,10 @@ const _ = require('lodash'),
         });
         add(prepared, `${op.operationId}:no-auth`, `${op.method} ${op.path} without a token`,
           scripts.expectNoTokenRejected);
-      },
-
-      // Before the teardown, so parent ids still exist: each required key left out once, expecting a 4xx. Not
-      // for deletes, which would remove the resource before the rest of the run if wrongly accepted. If a create
-      // wrongly accepts it, the next request deletes what it made.
-      missingKeyChecks = (op) => {
-        const cleanup = op.role === 'create' ? cleanupFor(op) : null;
-
-        requiredKeys(op, headerNames).forEach((key) => {
-          const label = keyLabel(key),
-            stepId = `${op.operationId}:missing-${label}`,
-            prepared = prepare(op, (link, param) => { return isOmitted(key, param) ? null : link.variable; },
-              (request) => { return omitKey(request, key); }),
-            deletion = prepared && cleanup && prepare(cleanup.op, (link, param) => {
-              return isIdParam(cleanup.op, param) ? cleanup.variable : link.variable;
-            });
-
-          if (!prepared) { return; }
-
-          add(prepared, stepId, `${op.method} ${op.path} without ${label}`, scripts.expectMissingKeyRejected(label)
-            .concat(deletion ? scripts.captureCreated(cleanup.variable, cleanup.path) : []));
-          if (deletion) {
-            add(deletion, `${stepId}:cleanup`,
-              `${cleanup.op.method} ${cleanup.op.path} (clean up if created without ${label})`,
-              scripts.clear(cleanup.variable), 'nothing was created');
-          }
-        });
       };
 
     _.flatten(_.values(_.omit(flows, 'teardown'))).forEach(flowStep);
     sortedOperations.filter((op) => { return op.method === 'GET' && isSecured(op); }).forEach(noTokenCheck);
-    sortedOperations.filter((op) => { return op.method !== 'DELETE'; }).forEach(missingKeyChecks);
     _.forEach(flows.teardown, flowStep);
 
     return { requests, unapplied: _.uniqWith(unapplied, _.isEqual) };
