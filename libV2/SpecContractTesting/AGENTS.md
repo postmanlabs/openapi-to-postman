@@ -144,11 +144,12 @@ Requests are emitted in three phases, numbered `1.`, `2.`, ... only once include
 
 **Missing-key checks** (`scripts.rejectMissingKeys`), in the test script of every request step except deletes and
 404 checks: once the request succeeded, it's sent again with `pm.sendRequest` once per required key, with that key
-left out, one after another: `Request | Rejects a missing query "containerId" (4xx, not 401/403)` (or
-`header "x-socket-id"`, `body "owner.accountId"`). Each copy is `pm.request` as it was sent, so it has the same
-resolved values, auth (headers or query) and caller headers, without `Content-Length`, `Host` and `Postman-Token`,
-which the runtime computed for the original. A 401 or 403 fails as an auth rejection, a 2xx fails as accepted.
-A check is skipped when the request itself failed, or no longer sends the key (e.g. the user removed it). A
+left out. The script has one `checkMissingKey("<test name>", <key>)` line per key, so every test name is in it:
+`Request | Should reject without query param - containerId` (or `header param - x-socket-id`,
+`body param - owner.accountId`). Each copy is `pm.request` as it was sent, so it has the same resolved values,
+auth (headers or query) and caller headers, without `Content-Length`, `Host` and `Postman-Token`, which the
+runtime computed for the original. It passes on a 4xx other than 401/403 (an auth rejection says nothing about
+the key). A check is skipped when the request itself failed, or no longer sends the key (e.g. the user removed it). A
 create that wrongly succeeds isn't cleaned up. Deletes get no checks: a wrongly accepted one would remove the
 resource before the rest of the run.
 
@@ -174,12 +175,12 @@ them.
 |---|---|---|
 | `overrideFromEnvironment` | collection pre-request | Replaces every value a request sends whose exact name has a non-empty environment value (see Environment overrides) |
 | `guard` | pre-request | Skips the request with a reason if a variable it still uses is undefined, null or empty (`0` counts as set); a missing input also fails `Request | <variable> is set` |
-| `save` | test | On any 2xx, saves each value from the body and asserts `Request | Saved <variable> from the response` |
+| `save` | test | On any 2xx, saves each value from the body: one `saveFromResponse("<variable>", "<path>")` line per value |
 | `expectSuccess` | test | `Request | Succeeds (2xx)` |
 | `markDeleted` | test | On 2xx, keeps the ids as `deleted_<variable>` and clears the originals |
 | `expectGone` | test | `Request | Deleted resource is gone (404)` |
 | `expectNoTokenRejected` | test | 401 or 403 |
-| `rejectMissingKeys` | test | The missing-key checks: `Request \| Rejects a missing <in> "<key>" (4xx, not 401/403)` |
+| `rejectMissingKeys` | test | The missing-key checks: `Request \| Should reject without <in> param - <name or body path>` |
 
 The converter's own contract test script (status declared, body matches schema) is kept on every request and teardown
 step; the no-token checks don't have it.

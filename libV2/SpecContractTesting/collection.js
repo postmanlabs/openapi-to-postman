@@ -166,11 +166,6 @@ const _ = require('lodash'),
       .concat(_.uniq(bodyFields(op.requestBodySchema)).map((path) => { return { in: 'body', path }; }));
   },
 
-  // `query "containerId"`, `header "x-socket-id"`, `body "owner.accountId"`
-  keyLabel = (key) => {
-    return `${key.in} "${key.in === 'body' ? key.path.split('/').filter(Boolean).join('.') : key.name}"`;
-  },
-
   /**
    * Whether a request sends a key, so leaving it out would change something. A nested body field counts only
    * where the example has its parent.
@@ -204,8 +199,7 @@ const _ = require('lodash'),
   // The keys a request sends, as the script that leaves them out reads them.
   missingKeys = (request, keys) => {
     return keys.filter((key) => { return sendsKey(request, key); }).map((key) => {
-      return Object.assign(key.in === 'body' ? { in: 'body', path: pathParts(key.path) } : _.clone(key),
-        { label: keyLabel(key) });
+      return key.in === 'body' ? { in: 'body', path: pathParts(key.path) } : _.clone(key);
     });
   },
 

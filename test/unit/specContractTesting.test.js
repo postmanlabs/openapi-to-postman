@@ -83,8 +83,8 @@ describe('buildContractTestCollection', function () {
 
     expect(JSON.parse(createPet.request.body.raw).ownerId).to.equal('{{ownerId}}');
     // The marker block replaces the converter's own header, so it isn't repeated.
-    expect(exec(createPet, 'test')).to.include('"variable":"petId"').and.include('Contract | Status code is declared')
-      .and.include('Request | Succeeds (2xx)');
+    expect(exec(createPet, 'test')).to.include('saveFromResponse("petId", "id");')
+      .and.include('Contract | Status code is declared').and.include('Request | Succeeds (2xx)');
     expect(exec(createPet, 'test')).to.not.include('@postman-contract-test');
     expect(_.find(getPet.request.url.variable, { key: 'petId' }).value).to.equal('{{petId}}');
     expect(exec(getPet, 'prerequest')).to.include('{"petId":"the request that saves it did not succeed"}')
@@ -177,21 +177,22 @@ describe('buildContractTestCollection', function () {
           }
         } }, { headers: [{ name: 'X-Api-Key', value: 'secret' }] }),
         byLabel = (label) => { return requests(result)[labels(result).indexOf(label)]; },
+        // Each check is a `checkMissingKey("<test name>", <key>);` line.
         keysOf = (label) => {
-          const found = (/var contractKeys = (.*);/).exec(exec(byLabel(label), 'test'));
-
-          return found ? JSON.parse(found[1]) : [];
+          return (exec(byLabel(label), 'test').match(/^ {2}checkMissingKey\(.*\);$/gm) || []).map((line) => {
+            return JSON.parse(`[${line.trim().slice('checkMissingKey('.length, -2)}]`);
+          });
         };
 
       // Path parameters can't be left out; the caller's -H header and a DELETE's query get no check; neither do a
       // field the example doesn't send (`missing`), an object it doesn't have (`vet`), or keys inside arrays. A
       // linked integer, sent as an unquoted placeholder, still counts.
       expect(keysOf('POST /things')).to.eql([
-        { in: 'query', name: 'containerId', label: 'query "containerId"' },
-        { in: 'header', name: 'x-socket-id', label: 'header "x-socket-id"' },
-        { in: 'body', path: ['name'], label: 'body "name"' },
-        { in: 'body', path: ['ownerId'], label: 'body "ownerId"' },
-        { in: 'body', path: ['owner', 'accountId'], label: 'body "owner.accountId"' }
+        ['Request | Should reject without query param - containerId', { in: 'query', name: 'containerId' }],
+        ['Request | Should reject without header param - x-socket-id', { in: 'header', name: 'x-socket-id' }],
+        ['Request | Should reject without body param - name', { in: 'body', path: ['name'] }],
+        ['Request | Should reject without body param - ownerId', { in: 'body', path: ['ownerId'] }],
+        ['Request | Should reject without body param - owner.accountId', { in: 'body', path: ['owner', 'accountId'] }]
       ]);
       // Links after an unquoted placeholder still find their place in the body.
       expect(byLabel('POST /things').request.body.raw).to.include('"ownerId": {{ownerId}}')
@@ -205,11 +206,8 @@ describe('buildContractTestCollection', function () {
   it('sends a request again without each key once it succeeded, and fails on a 2xx or 401/403', function () {
     const sdk = require('postman-collection'),
       keys = [
-        { in: 'query', name: 'containerId', label: 'query "containerId"' },
-        { in: 'header', name: 'x-socket-id', label: 'header "x-socket-id"' },
-        { in: 'body', path: ['name'], label: 'body "name"' },
-        { in: 'body', path: ['owner', 'accountId'], label: 'body "owner.accountId"' },
-        { in: 'body', path: ['vet', 'vetId'], label: 'body "vet.vetId"' }
+        { in: 'query', name: 'containerId' }, { in: 'header', name: 'x-socket-id' }, { in: 'body', path: ['name'] },
+        { in: 'body', path: ['owner', 'accountId'] }, { in: 'body', path: ['vet', 'vetId'] }
       ],
       // The request as the runtime sent it: resolved, with auth and the headers it computed.
       sent = () => {
@@ -240,7 +238,11 @@ describe('buildContractTestCollection', function () {
 
         return outcome;
       },
-      name = (key) => { return `Request | Rejects a missing ${key.label} (4xx, not 401/403)`; },
+      names = ['Request | Should reject without query param - containerId',
+        'Request | Should reject without header param - x-socket-id',
+        'Request | Should reject without body param - name',
+        'Request | Should reject without body param - owner.accountId',
+        'Request | Should reject without body param - vet.vetId'],
       ok = run(201, [400, 422, 401, 201]);
 
     // One copy per key the request sends, each with only that key left out, without the computed headers.
@@ -256,14 +258,14 @@ describe('buildContractTestCollection', function () {
       ['POST', 'https://api.example.com/things/t-1?containerId=ws-1&limit=5', ['Authorization', 'x-socket-id'],
         { name: 'Rex', owner: {} }]
     ]);
-    expect(ok.passed).to.eql([name(keys[0]), name(keys[1])]);
-    expect(ok.failed[name(keys[2])]).to.match(/^rejected for auth \(401\), not for the missing key/);
-    expect(ok.failed[name(keys[3])]).to.match(/^accepted without body "owner.accountId"/);
+    expect(ok.passed).to.eql(names.slice(0, 2));
+    expect(ok.failed[names[2]]).to.match(/^received 401 .*expected 401 to not be one of \[ 401, 403 \]$/);
+    expect(ok.failed[names[3]]).to.match(/^received 201 .*expected 201 to be within 400\.\.499$/);
     // The request doesn't send `vet`.
-    expect(ok.skipped).to.eql([name(keys[4])]);
+    expect(ok.skipped).to.eql([names[4]]);
 
     // Nothing is sent when the request itself failed.
-    expect(_.pick(run(500, []), ['variants', 'skipped'])).to.eql({ variants: [], skipped: keys.map(name) });
+    expect(_.pick(run(500, []), ['variants', 'skipped'])).to.eql({ variants: [], skipped: names });
   });
 
   it('fills an id field at any depth of a body, in every array item, where the example has it', async function () {
@@ -313,7 +315,7 @@ describe('buildContractTestCollection', function () {
     const result = await generate(NESTED),
       script = exec(request(result, '3. POST /specifications/{id}/files'), 'test');
 
-    expect(script).to.include('!(pm.response.code >= 200 && pm.response.code < 300)');
+    expect(script).to.include('  if (pm.response.code >= 200 && pm.response.code < 300) {\n    saveFromResponse(');
   });
 
   it('does not send optional parameters unless a link fills them', async function () {
@@ -599,7 +601,7 @@ describe('buildContractTestCollection invariants', function () {
         if (item.name.endsWith('(expect 404)') && !_.some(deletes, { path: pathOf(item) })) {
           problems.push(`${item.name}: no earlier delete of the same resource`);
         }
-        (test.match(/"variable":"\w+"/g) || []).forEach((m) => { saved.add(m.split(':')[1].replace(/"/g, '')); });
+        (test.match(/saveFromResponse\("\w+"/g) || []).forEach((m) => { saved.add(m.split('"')[1]); });
         if (deleted) { JSON.parse(`[${deleted[1]}]`).forEach((v) => { saved.add(`deleted_${v}`); }); }
         if (item.request.method === 'DELETE') {
           deletes.push({ path: pathOf(item), index });
