@@ -280,34 +280,36 @@ chained or sent as the spec's example.
   listed beforehand. An input also counts as set when every parameter that needs it is overridden.
 - **Not part of this:** sending optional parameters.
 
-## Decided, not built yet: saving the collection
+## Saving the collection (postman-cli)
 
-> **Status:** agreed design, not implemented. Today the collection is always built and run in memory.
+This module only prepares for it: every generated script, request and collection level, is wrapped by
+`scripts.generatedBlock` between `scripts.BLOCK_START` (`// >>> postman spec contract-test`) and `scripts.BLOCK_END`
+(`// <<< postman spec contract-test`), and every request name is unique without its run number (a cleanup step
+names the check it follows: `DELETE /pets/{petId} (clean up if created without body "name")`). Keep both true when
+adding steps or scripts; the invariant tests check them.
 
-- **Two ways to run.** Without a flag, as today: in memory, nothing saved. With `--save-collection [path]`, the
-  collection is also saved as v3 (default `postman/collections/<spec title> Contract Tests`) and the saved copy runs.
-- **Later runs** use a collection this command generated at the **default path** automatically: the spec is synced
-  into it, then it runs (`Using postman/collections/…`). A custom path needs `--save-collection <path>` on each run.
-  The collection's description marks it as generated; a folder without that mark is never overwritten.
-- **Marker blocks.** Every generated script (request and collection level, including the environment-override
-  script) sits between two comment lines, `// >>> postman spec contract-test` and `// <<< postman spec contract-test`,
-  with a comment that anything inside is rewritten on every run. Code outside the markers is the user's and is
-  never touched. A deleted block is added back at the top of the script, with a warning; to drop generated tests,
-  use `--exclude`.
-- **Matching** is by request name, with the run number dropped (`POST /specifications`); order is kept in v3's
-  `order` field. Names are unique: a cleanup step names the check it follows. No step id or hash is stored. A
-  renamed generated request counts as user-added, and the spec's version is added back.
+The CLI does the rest (`lib/commands/spec/contract-collection.ts`):
+
+- **Two ways to run.** Without a flag, in memory. With `--save-collection [path]`, also saved as v3 (default
+  `postman/collections/<spec title> Contract Tests`) and the saved copy runs. Later runs use a collection this command
+  saved at the **default path** automatically, except with `--spec-ref`; a custom path needs the flag each run. The
+  collection's description marks it as generated; a folder without that mark is never overwritten (exit 8).
+- **Matching** is by request `name`, with the run number dropped; order lives in v3's `order` field. No step id or
+  hash is stored. A renamed generated request counts as user-added, and the spec's version is added back.
 - **Sync is additive:**
 
   | Item | On a sync |
   |---|---|
-  | Generated block in a script | Replaced |
+  | Generated block in a script | Replaced; a script type the spec no longer generates loses its block |
+  | A script with no block where the spec generates one | Block added at the top; reported as restored |
   | Everything else in an existing request (URL, params, body, auth, user code) | Kept as the user left it |
-  | A request the spec now generates that the collection lacks | Added at its run-order position; reported as spec drift |
+  | A request the spec now generates that the collection lacks | Added after the closest earlier generated request, before whatever follows it; reported as spec drift |
   | A request with a marker block that the spec no longer generates | Kept; reported as spec drift |
   | A request without a marker block (user-added) | Kept |
-  | Collection-level variables, auth, scripts | Kept, except the generated block |
+  | Collection-level variables, auth, description, scripts | Kept, except the generated block |
 
+  Files are edited with the `yaml` document API, so the rest of a file keeps its formatting; an unchanged file isn't
+  rewritten.
 - **Not yet:** detecting or applying spec changes to existing requests (drift inside a request).
 
 ## Tests
