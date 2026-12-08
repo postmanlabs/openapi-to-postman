@@ -3,6 +3,10 @@
 const _ = require('lodash'),
   { hash, flattenItems, requestKey, itemKey, toLodashPath } = require('./utils'),
   scripts = require('./scripts'),
+  { CONTRACT_TEST_MARKER } = require('../CollectionGeneration/contractTests'),
+
+  // The marker line and the two comment lines after it.
+  CONTRACT_TEST_HEADER_LINES = 3,
 
   SAVED_REASON = 'the request that saves it did not succeed',
   INPUT_REASON = 'no request returns it: set it in the environment',
@@ -30,7 +34,13 @@ const _ = require('lodash'),
     return item;
   },
 
-  testExec = (item) => { return [].concat(_.get(_.find(item.event, { listen: 'test' }), 'script.exec', [])); },
+  // The converter's test script, without its own header: the marker block says the same.
+  testExec = (item) => {
+    const exec = [].concat(_.get(_.find(item.event, { listen: 'test' }), 'script.exec', [])),
+      header = exec.indexOf(CONTRACT_TEST_MARKER);
+
+    return header === -1 ? exec : exec.slice(0, header).concat(exec.slice(header + CONTRACT_TEST_HEADER_LINES));
+  },
 
   setEntry = (list, key, value, ignoreCase) => {
     const entry = _.find(list, (candidate) => {

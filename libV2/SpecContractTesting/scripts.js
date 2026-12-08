@@ -19,8 +19,7 @@ module.exports = {
   generatedBlock: (exec) => {
     return exec.length ? [
       module.exports.BLOCK_START,
-      '// Generated: anything between these lines is rewritten on every run of postman spec contract-test.',
-      '// Add your own code above or below them.'
+      '// Auto-generated: anything between these lines is rewritten on every run. Add your own code outside them.'
     ].concat(exec, [module.exports.BLOCK_END]) : [];
   },
 

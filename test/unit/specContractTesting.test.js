@@ -86,8 +86,10 @@ describe('buildContractTestCollection', function () {
       noToken = request(result, '9. GET /pets/{petId} without a token');
 
     expect(JSON.parse(createPet.request.body.raw).ownerId).to.equal('{{ownerId}}');
-    expect(exec(createPet, 'test')).to.include('"variable":"petId"').and.include('@postman-contract-test')
+    // The marker block replaces the converter's own header, so it isn't repeated.
+    expect(exec(createPet, 'test')).to.include('"variable":"petId"').and.include('Contract | Status code is declared')
       .and.include('Request | Succeeds (2xx)');
+    expect(exec(createPet, 'test')).to.not.include('@postman-contract-test');
     expect(_.find(getPet.request.url.variable, { key: 'petId' }).value).to.equal('{{petId}}');
     expect(exec(getPet, 'prerequest')).to.include('{"petId":"the request that saves it did not succeed"}')
       .and.include('pm.execution.skipRequest()');
@@ -531,7 +533,8 @@ describe('buildContractTestCollection', function () {
 
     requests(result).concat([result.output[0].data]).forEach((item) => {
       _.forEach(item.event, (event) => {
-        expect(_.first(event.script.exec)).to.equal(scripts.BLOCK_START);
+        expect(event.script.exec.slice(0, 2)).to.eql([scripts.BLOCK_START, '// Auto-generated: anything ' +
+          'between these lines is rewritten on every run. Add your own code outside them.']);
         expect(_.last(event.script.exec)).to.equal(scripts.BLOCK_END);
       });
     });
