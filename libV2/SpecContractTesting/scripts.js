@@ -5,6 +5,25 @@ const RECEIVED = '"received " + pm.response.code + " " + pm.response.status + ":
   'pm.response.text().replace(/\\s+/g, " ").slice(0, 300)';
 
 module.exports = {
+  // Lines that open and close every generated script. A caller that saves the collection replaces only what's
+  // between them, so code a user adds outside them is kept.
+  BLOCK_START: '// >>> postman spec contract-test',
+  BLOCK_END: '// <<< postman spec contract-test',
+
+  /**
+   * Wraps generated script lines in the marker block.
+   *
+   * @param {String[]} exec - exec lines
+   * @returns {String[]} exec lines, or none for an empty script
+   */
+  generatedBlock: (exec) => {
+    return exec.length ? [
+      module.exports.BLOCK_START,
+      '// Generated: anything between these lines is rewritten on every run of postman spec contract-test.',
+      '// Add your own code above or below them.'
+    ].concat(exec, [module.exports.BLOCK_END]) : [];
+  },
+
   /**
    * Collection-level pre-request, so it runs before each request's own scripts: a value set in the
    * environment replaces every value the request sends whose name is exactly the variable's: path

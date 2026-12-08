@@ -23,7 +23,9 @@ const _ = require('lodash'),
   withEvents = (item, prerequest, test) => {
     item.event = [['prerequest', prerequest], ['test', test]]
       .filter(([, exec]) => { return exec.length; })
-      .map(([listen, exec]) => { return { listen, script: { type: 'text/javascript', exec } }; });
+      .map(([listen, exec]) => {
+        return { listen, script: { type: 'text/javascript', exec: scripts.generatedBlock(exec) } };
+      });
 
     return item;
   },
@@ -376,7 +378,8 @@ const _ = require('lodash'),
           add(prepared, stepId, `${op.method} ${op.path} without ${label}`, scripts.expectMissingKeyRejected(label)
             .concat(deletion ? scripts.captureCreated(cleanup.variable, cleanup.path) : []));
           if (deletion) {
-            add(deletion, `${stepId}:cleanup`, `${cleanup.op.method} ${cleanup.op.path} (clean up if created)`,
+            add(deletion, `${stepId}:cleanup`,
+              `${cleanup.op.method} ${cleanup.op.path} (clean up if created without ${label})`,
               scripts.clear(cleanup.variable), 'nothing was created');
           }
         });
@@ -410,7 +413,8 @@ const _ = require('lodash'),
     const source = headers.length ? applyHeaders(collection, headers) : collection,
       { requests, unapplied } = buildRequests({ collection: source, operations, links, flows, headers }),
       info = Object.assign({}, source.info, { _postman_id: uuidFrom(seed) }),
-      event = [{ listen: 'prerequest', script: { type: 'text/javascript', exec: scripts.overrideFromEnvironment } }]
+      event = [{ listen: 'prerequest',
+        script: { type: 'text/javascript', exec: scripts.generatedBlock(scripts.overrideFromEnvironment) } }]
         .concat(source.event || []);
 
     return { collection: Object.assign({}, source, { info, event, item: requests }), unapplied };

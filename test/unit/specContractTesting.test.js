@@ -71,8 +71,9 @@ describe('buildContractTestCollection', function () {
       '7. GET /owners/{ownerId} without a token', '8. GET /pets without a token',
       '9. GET /pets/{petId} without a token',
       '10. POST /owners without body "name"',
-      '11. POST /pets without body "name"', '12. DELETE /pets/{petId} (clean up if created)',
-      '13. POST /pets without body "ownerId"', '14. DELETE /pets/{petId} (clean up if created)',
+      '11. POST /pets without body "name"', '12. DELETE /pets/{petId} (clean up if created without body "name")',
+      '13. POST /pets without body "ownerId"',
+      '14. DELETE /pets/{petId} (clean up if created without body "ownerId")',
       '15. DELETE /pets/{petId}', '16. GET /pets/{petId} (expect 404)'
     ]);
   });
@@ -153,13 +154,14 @@ describe('buildContractTestCollection', function () {
   it('deletes a resource that a missing-key check wrongly creates', async function () {
     const result = await generate(PETSTORE),
       check = request(result, '11. POST /pets without body "name"'),
-      cleanup = request(result, '12. DELETE /pets/{petId} (clean up if created)');
+      cleanup = request(result, '12. DELETE /pets/{petId} (clean up if created without body "name")');
 
     expect(exec(check, 'test')).to.include('pm.collectionVariables.set("leaked_petId", created)')
       .and.include('get(pm.response.json(), "id")');
     expect(_.find(cleanup.request.url.variable, { key: 'petId' }).value).to.equal('{{leaked_petId}}');
     expect(exec(cleanup, 'prerequest')).to.include('{"leaked_petId":"nothing was created"}');
-    expect(exec(cleanup, 'test')).to.equal('pm.collectionVariables.unset("leaked_petId");');
+    expect(exec(cleanup, 'test')).to.equal(scripts.generatedBlock(['pm.collectionVariables.unset("leaked_petId");'])
+      .join('\n'));
   });
 
   it('leaves out each required query, header and body key once, on every method but DELETE', async function () {
@@ -186,7 +188,9 @@ describe('buildContractTestCollection', function () {
           responses: { 204: { description: 'ok' } } }
         }
       } }, { headers: [{ name: 'X-Api-Key', value: 'secret' }] }),
-      checks = _.map(requests(result), 'name').filter((name) => { return name.includes(' without '); }),
+      checks = _.map(requests(result), 'name').filter((name) => {
+        return name.includes(' without ') && !name.includes('(clean up');
+      }),
       sent = (name) => {
         const item = request(result, name);
 
@@ -208,7 +212,8 @@ describe('buildContractTestCollection', function () {
     expect(exec(request(result, '4. POST /things without query "containerId"'), 'test'))
       .to.include('Rejects a request without query \\"containerId\\" (4xx)');
     // Each is followed by a cleanup, in case the create wrongly succeeds.
-    expect(_.map(requests(result), 'name')).to.include('5. DELETE /things/{thingId} (clean up if created)');
+    expect(_.map(requests(result), 'name'))
+      .to.include('5. DELETE /things/{thingId} (clean up if created without query "containerId")');
   });
 
   it('leaves out a linked key and keeps the rest of the body intact around unquoted placeholders', async function () {
@@ -520,11 +525,24 @@ describe('buildContractTestCollection', function () {
       owner: { ownerId: 'o-1' }, items: [{ ownerId: 'o-1' }], count: 7, size: 4, other: null });
   });
 
+  it('wraps every generated script in the marker block and gives every request a unique name', async function () {
+    const result = await generate(PETSTORE),
+      names = _.map(requests(result), (item) => { return item.name.replace(/^\d+\. /, ''); });
+
+    requests(result).concat([result.output[0].data]).forEach((item) => {
+      _.forEach(item.event, (event) => {
+        expect(_.first(event.script.exec)).to.equal(scripts.BLOCK_START);
+        expect(_.last(event.script.exec)).to.equal(scripts.BLOCK_END);
+      });
+    });
+    expect(_.uniq(names)).to.have.length(names.length);
+  });
+
   it('applies environment overrides in the collection\'s pre-request, before request scripts', async function () {
     const collection = (await generate(PETSTORE)).output[0].data;
 
     expect(collection.event[0]).to.eql({ listen: 'prerequest',
-      script: { type: 'text/javascript', exec: scripts.overrideFromEnvironment } });
+      script: { type: 'text/javascript', exec: scripts.generatedBlock(scripts.overrideFromEnvironment) } });
   });
 });
 
@@ -574,9 +592,14 @@ describe('buildContractTestCollection invariants', function () {
         }
         (test.match(/"variable":"\w+"/g) || []).forEach((m) => { saved.add(m.split(':')[1].replace(/"/g, '')); });
         if (deleted) { JSON.parse(`[${deleted[1]}]`).forEach((v) => { saved.add(`deleted_${v}`); }); }
-        if (item.request.method === 'DELETE' && !item.name.endsWith('(clean up if created)')) {
+        if (item.request.method === 'DELETE' && !item.name.includes('(clean up if created')) {
           deletes.push({ path: pathOf(item), index });
         }
+      });
+
+      // Unique without the run number, so a saved collection can match requests by name.
+      _(items).map((item) => { return item.name.replace(/^\d+\. /, ''); }).countBy().forEach((count, name) => {
+        if (count > 1) { problems.push(`${name}: used by ${count} requests`); }
       });
 
       deletes.forEach((parent) => {
@@ -589,7 +612,7 @@ describe('buildContractTestCollection invariants', function () {
 
   FIXTURES.forEach(([file, spec]) => {
     describe(file, function () {
-      it('saves every linked value before using it, guards it, links every path id, tears down children first',
+      it('saves and guards linked values, links path ids, tears down children first, names requests uniquely',
         async function () {
           expect(violations(await generate(spec))).to.eql([]);
         });
