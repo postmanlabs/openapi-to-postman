@@ -7,8 +7,9 @@ const RECEIVED = '"received " + pm.response.code + " " + pm.response.status + ":
 module.exports = {
   // Lines that open and close every generated script. A caller that saves the collection replaces only what's
   // between them, so code a user adds outside them is kept.
-  BLOCK_START: '// >>> postman spec contract-test',
-  BLOCK_END: '// <<< postman spec contract-test',
+  // Callers match the start by this prefix, so the explanation after it can change.
+  BLOCK_START: '// BEGIN postman spec contract-test',
+  BLOCK_END: '// END postman spec contract-test',
 
   /**
    * Wraps generated script lines in the marker block.
@@ -18,8 +19,7 @@ module.exports = {
    */
   generatedBlock: (exec) => {
     return exec.length ? [
-      module.exports.BLOCK_START,
-      '// Auto-generated: anything between these lines is rewritten on every run. Add your own code outside them.'
+      `${module.exports.BLOCK_START} (auto-generated: anything between these lines is rewritten on every run)`
     ].concat(exec, [module.exports.BLOCK_END]) : [];
   },
 

@@ -283,8 +283,9 @@ chained or sent as the spec's example.
 ## Saving the collection (postman-cli)
 
 This module only prepares for it: every generated script, request and collection level, is wrapped by
-`scripts.generatedBlock` between `scripts.BLOCK_START` (`// >>> postman spec contract-test`) and `scripts.BLOCK_END`
-(`// <<< postman spec contract-test`), and every request name is unique without its run number (a cleanup step
+`scripts.generatedBlock` between `// BEGIN postman spec contract-test (auto-generated: anything between these lines
+is rewritten on every run)` and `// END postman spec contract-test` (`scripts.BLOCK_START`, a prefix callers match on,
+and `scripts.BLOCK_END`), and every request name is unique without its run number (a cleanup step
 names the check it follows: `DELETE /pets/{petId} (clean up if created without body "name")`). Keep both true when
 adding steps or scripts; the invariant tests check them.
 
