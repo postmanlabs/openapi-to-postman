@@ -19,7 +19,8 @@ module.exports = {
    */
   generatedBlock: (exec) => {
     return exec.length ? [
-      `${module.exports.BLOCK_START} (auto-generated: anything between these lines is rewritten on every run)`
+      `${module.exports.BLOCK_START} (auto-generated: anything between these lines is rewritten on every run)`,
+      '// Add your code outside this block.'
     ].concat(exec, [module.exports.BLOCK_END]) : [];
   },
 

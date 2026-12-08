@@ -284,7 +284,7 @@ chained or sent as the spec's example.
 
 This module only prepares for it: every generated script, request and collection level, is wrapped by
 `scripts.generatedBlock` between `// BEGIN postman spec contract-test (auto-generated: anything between these lines
-is rewritten on every run)` and `// END postman spec contract-test` (`scripts.BLOCK_START`, a prefix callers match on,
+is rewritten on every run)`, then `// Add your code outside this block.`, and `// END postman spec contract-test` (`scripts.BLOCK_START`, a prefix callers match on,
 and `scripts.BLOCK_END`), and every request name is unique without its run number (a cleanup step
 names the check it follows: `DELETE /pets/{petId} (clean up if created without body "name")`). Keep both true when
 adding steps or scripts; the invariant tests check them.

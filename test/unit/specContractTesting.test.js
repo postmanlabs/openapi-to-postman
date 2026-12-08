@@ -533,8 +533,8 @@ describe('buildContractTestCollection', function () {
 
     requests(result).concat([result.output[0].data]).forEach((item) => {
       _.forEach(item.event, (event) => {
-        expect(_.first(event.script.exec)).to.equal('// BEGIN postman spec contract-test (auto-generated: ' +
-          'anything between these lines is rewritten on every run)');
+        expect(event.script.exec.slice(0, 2)).to.eql(['// BEGIN postman spec contract-test (auto-generated: ' +
+          'anything between these lines is rewritten on every run)', '// Add your code outside this block.']);
         expect(_.last(event.script.exec)).to.equal(scripts.BLOCK_END);
       });
     });
