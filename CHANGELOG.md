@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+-   CLI conversion and sync now include operations and schemas referenced from other files in the specification directory.
+
 ## [v6.4.6] - 2026-12-02
 
 ### Fixed

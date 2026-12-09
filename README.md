@@ -59,7 +59,8 @@ The converter can be used as a CLI tool as well. The following [command line opt
 ### Options
 
 - `-s <source>`, `--spec <source>`
-  Used to specify the OpenAPI specification (file path) which is to be converted
+  Path to the entry OpenAPI specification. Conversion and sync resolve local relative `$ref` paths from the file
+  containing each reference. Keep referenced files in the entry file's directory or its subdirectories.
 
 - `-o <destination>`, `--output <destination>`
   Used to specify the destination file in which the collection is to be written

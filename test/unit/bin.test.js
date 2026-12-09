@@ -1,5 +1,8 @@
 var expect = require('chai').expect,
   fs = require('fs'),
+  os = require('os'),
+  path = require('path'),
+  execFile = require('util').promisify(require('child_process').execFile),
   exec = require('child_process').exec,
   collection;
 
@@ -29,6 +32,53 @@ describe('openapi2postmanv2 ', function() {
         expect(collection.item.length).to.equal(1);
         done();
       });
+    });
+  });
+
+  describe('local file references', function () {
+    const cli = path.resolve(__dirname, '../../bin/openapi2postmanv2.js'),
+      spec = path.resolve(__dirname, '../data/toBundleExamples/referenced_path/root.yaml');
+    let directory, output;
+
+    beforeEach(function () {
+      directory = fs.mkdtempSync(path.join(os.tmpdir(), 'openapi-cli-'));
+      output = path.join(directory, 'collection.json');
+    });
+
+    afterEach(function () {
+      fs.rmSync(directory, { recursive: true, force: true });
+    });
+
+    ['convert', 'sync'].forEach(function (mode) {
+      it('should ' + mode + ' a referenced operation and its response schema', async function () {
+        const args = [cli, '-s', spec, '-o', output];
+        if (mode === 'sync') {
+          fs.writeFileSync(output, JSON.stringify({ info: { name: 'Pets' }, item: [] }));
+          args.push('--sync', output);
+        }
+        await execFile(process.execPath, args, { cwd: directory });
+        const items = JSON.parse(fs.readFileSync(output, 'utf8')).item,
+          pets = items.find((folder) => { return folder.name === 'pets'; }).item[0];
+
+        expect(pets.request.method).to.equal('GET');
+        expect(pets.request.url.path).to.deep.equal(['pets']);
+        expect(JSON.parse(pets.response[0].body)).to.include.keys('id', 'name', 'tag');
+      });
+    });
+
+    it('should report a missing file before writing the collection', async function () {
+      const entry = path.join(directory, 'root.yaml');
+      fs.copyFileSync(spec, entry);
+      let failure;
+      try {
+        await execFile(process.execPath, [cli, '-s', entry, '-o', output]);
+      }
+      catch (err) {
+        failure = err;
+      }
+      expect(failure).to.have.property('code', 1);
+      expect(failure.stderr).to.include('path.yaml');
+      expect(fs.existsSync(output)).to.equal(false);
     });
   });
 
