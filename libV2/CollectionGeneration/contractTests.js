@@ -10,6 +10,9 @@ const _ = require('lodash'),
 
   APP_JSON = 'application/json',
 
+  // Media type of each form body mode, for its schema.
+  FORM_TYPES = { urlencoded: 'application/x-www-form-urlencoded', formdata: 'multipart/form-data' },
+
   /**
    * `resolveFor` value passed to schemaUtils.resolveSchema when building the JSON Schema embedded in
    * the assertion. Deliberately NOT 'conversion'/'typesGeneration': those modes are tuned for example
@@ -176,16 +179,254 @@ const _ = require('lodash'),
   },
 
   /**
+   * Script lines checking the response headers the spec declares for the status that came back: one check per
+   * header, with its test name written out. A required header must be sent; any declared header that's sent
+   * must match its schema (header values are text, so numbers, booleans and comma-separated arrays are parsed
+   * first). An optional header that isn't sent passes.
+   *
+   * @param {Object} headersByStatus - status code or range (`201`, `2XX`) | 'default' -> [{ name, required, schema }]
+   * @returns {string[]} exec lines, or none when no response declares headers
+   */
+  buildHeaderExec = (headersByStatus) => {
+    const codes = _.without(Object.keys(headersByStatus), 'default'),
+      calls = (status, indent) => {
+        return headersByStatus[status].map(({ name, required, schema }) => {
+          return `${indent}checkResponseHeader(` +
+            `${JSON.stringify(`Contract | Response header "${name}" matches the spec`)}, ` +
+            `${JSON.stringify(name)}, ${required}, ${JSON.stringify(schema)});`;
+        });
+      },
+      // One branch per declared status (`201`, `2XX`) or `default` that declares headers.
+      branches = _.flatMap(codes.concat(headersByStatus.default ? ['default'] : []), (status, index) => {
+        const declared = status === 'default' ? 'undefined' : JSON.stringify(/^\d+$/.test(status) ? Number(status) : status);
+
+        return [`  ${index ? 'else if' : 'if'} (declaredStatus === ${declared}) {`].concat(calls(status, '    '), ['  }']);
+      });
+
+    if (!branches.length) { return []; }
+
+    return [].concat([
+      '',
+      '// Response headers the spec declares for this status: a required one must be sent, and any one sent',
+      '// must match its schema.',
+      '(function () {',
+      '  // Header values are text: read numbers, booleans and comma-separated arrays as their schema types.',
+      '  function valueFor (text, schema) {',
+      '    var type = [].concat(schema.type).filter(function (name) { return name !== "null"; })[0];',
+      '',
+      '    if (type === "array") {',
+      '      return text.split(",").map(function (item) { return valueFor(item.trim(), schema.items || {}); });',
+      '    }',
+      '    if ((type === "integer" || type === "number") && text.trim() !== "" && !isNaN(Number(text))) {',
+      '      return Number(text);',
+      '    }',
+      '    if (type === "boolean" && (text === "true" || text === "false")) { return text === "true"; }',
+      '',
+      '    return text;',
+      '  }',
+      '',
+      '  function checkResponseHeader (testName, header, required, schema) {',
+      '    pm.test(testName, function () {',
+      '      var value = pm.response.headers.get(header);',
+      '',
+      '      if (value === undefined) {',
+      '        if (required) { pm.expect.fail(header + " is required but missing"); }',
+      '',
+      '        return;',
+      '      }',
+      '      pm.expect(valueFor(value, schema), header + ": " + JSON.stringify(value)).to.have.jsonSchema(schema);',
+      '    });',
+      '  }',
+      ''
+    ], branches, ['}());']);
+  },
+
+  /**
+   * The required keys the generated request sends, for the missing-key checks: query and header parameters,
+   * and body fields from the schema's `required` lists: top level and in nested objects of a JSON body (not
+   * inside arrays), top level only in a form body. Path parameters can't be left out of a URL, so they get
+   * none. Deletes get none: a wrongly accepted one would remove the resource.
+   *
+   * @param {Object} context - conversion context
+   * @param {Object} operation - the OpenAPI operation
+   * @param {Object[]} params - its resolved parameters, path-item level included
+   * @param {Object} request - the generated request: params.queryParams, headers and body
+   * @param {Function} resolveSchema - schemaUtils.resolveSchema
+   * @returns {Object[]} { in: query|header, name } or { in: 'body', path: [field, ...] }
+   */
+  missingKeysFor = (context, operation, params, request, resolveSchema) => {
+    const sends = (entries, name, ignoreCase) => {
+        return _.some(entries, (entry) => {
+          return !entry.disabled && (ignoreCase ? _.toLower(entry.key) === _.toLower(name) : entry.key === name);
+        });
+      },
+      body = _.get(request, 'body') || {},
+      requestBody = _.has(operation.requestBody, '$ref') ? resolveSchema(context, operation.requestBody) :
+        operation.requestBody,
+      content = _.get(requestBody, 'content'),
+      bodySchema = body.mode === 'raw' ? pickJsonSchema(content) : _.get(content, [FORM_TYPES[body.mode], 'schema']),
+      json = body.mode === 'raw' ? _.attempt(JSON.parse, body.raw) : undefined,
+      // `required` paths of an object schema and of its nested objects, `allOf` parts merged.
+      requiredPaths = (schema, parent = [], depth = 0) => {
+        const parts = _.compact([schema].concat(_.get(schema, 'allOf', [])));
+
+        if (depth > 4 || _.some(parts, (part) => { return part.type === 'array' || part.items; })) { return []; }
+
+        return _.uniqWith(_.flatMap(parts, (part) => {
+          return _.map(part.required, (name) => { return parent.concat(name); })
+            .concat(body.mode !== 'raw' ? [] : _.flatMap(part.properties, (child, name) => {
+              return child && (child.type === 'object' || child.properties || child.allOf) ?
+                requiredPaths(child, parent.concat(name), depth + 1) : [];
+            }));
+        }), _.isEqual);
+      },
+      sendsField = (path) => {
+        if (body.mode !== 'raw') { return path.length === 1 && sends(body[body.mode], path[0]); }
+        const parent = path.length > 1 ? _.get(json, path.slice(0, -1)) : json;
+
+        return _.isPlainObject(parent) && _.has(parent, _.last(path));
+      };
+
+    if (_.toLower(_.get(request, 'method')) === 'delete') { return []; }
+
+    let schema;
+
+    try {
+      schema = bodySchema && resolveSchema(context, bodySchema, { resolveFor: RESOLVE_FOR_VALIDATION });
+    }
+    catch (e) {
+      // An unresolvable body schema gives no body keys; the parameter keys are still checked.
+    }
+
+    return _.filter(params, (param) => {
+      return _.get(param, 'required') && ((param.in === 'query' && sends(_.get(request, 'params.queryParams'),
+        param.name)) || (param.in === 'header' && sends(request.headers, param.name, true)));
+    }).map((param) => { return { in: param.in, name: param.name }; })
+      .concat(requiredPaths(schema).filter(sendsField).map((path) => { return { in: 'body', path }; }));
+  },
+
+  /**
+   * One missing-key check, as a line of the generated script. Exported so a caller that sends a header itself
+   * (e.g. an API key) can leave out its check.
+   *
+   * @param {Object} key - from missingKeysFor
+   * @returns {String} `    checkMissingKey("<test name>", <key>);`
+   */
+  missingKeyCheck = (key) => {
+    const name = `Request | Should reject without ${key.in} param - ` +
+      (key.in === 'body' ? key.path.join('.') : key.name);
+
+    return `    checkMissingKey(${JSON.stringify(name)}, ${JSON.stringify(key)});`;
+  },
+
+  /**
+   * Script lines for the missing-key checks: once the request succeeded, it's sent again once per required key
+   * with that key left out, expecting a 4xx other than 401/403 (an auth rejection says nothing about the key).
+   * Each copy is the request as it was sent, so it has the same auth, headers and values, without the headers
+   * the runtime computed for it. A check is skipped when the request no longer sends the key. Nothing is
+   * cleaned up when a create is wrongly accepted.
+   *
+   * @param {Object[]} keys - from missingKeysFor
+   * @returns {String[]} exec lines, or none without keys
+   */
+  buildMissingKeyExec = (keys) => {
+    return keys.length ? [].concat([
+      '',
+      '// Missing-key checks: this request sent again without each required key, expecting a 4xx.',
+      '(function () {',
+      '  function sentRequest () {',
+      '    var sent = pm.request.toJSON();',
+      '',
+      '    return {',
+      '      method: sent.method,',
+      '      url: new (require("postman-collection").Url)(pm.request.url.toString()),',
+      '      // Without the headers the runtime computed for this request.',
+      '      header: (sent.header || []).filter(function (header) {',
+      '        return !header.disabled && !/^(content-length|host|postman-token)$/i.test(header.key);',
+      '      }),',
+      '      body: sent.body',
+      '    };',
+      '  }',
+      '',
+      '  // Removes the key from the request; false when the request doesn\'t send it.',
+      '  function removeKey (request, key) {',
+      '    var isKey = function (entry) {',
+      '        var name = key.in === "body" ? key.path[0] : key.name;',
+      '',
+      '        return !entry.disabled && (key.in === "header" ? entry.key.toLowerCase() === name.toLowerCase() :',
+      '          entry.key === name);',
+      '      },',
+      '      body = request.body,',
+      '      count;',
+      '',
+      '    if (key.in === "query") {',
+      '      count = request.url.query.count();',
+      '      request.url.query.remove(isKey);',
+      '',
+      '      return request.url.query.count() < count;',
+      '    }',
+      '    if (key.in === "header") {',
+      '      count = request.header.length;',
+      '      request.header = request.header.filter(function (entry) { return !isKey(entry); });',
+      '',
+      '      return request.header.length < count;',
+      '    }',
+      '    if (body && (body.mode === "urlencoded" || body.mode === "formdata")) {',
+      '      count = (body[body.mode] || []).length;',
+      '      body[body.mode] = (body[body.mode] || []).filter(function (entry) { return !isKey(entry); });',
+      '',
+      '      return key.path.length === 1 && body[body.mode].length < count;',
+      '    }',
+      '',
+      '    var json, parent, field = key.path[key.path.length - 1];',
+      '',
+      '    try { json = JSON.parse(body.raw); } catch (e) { return false; }',
+      '    parent = key.path.length > 1 ? require("lodash").get(json, key.path.slice(0, -1)) : json;',
+      '    if (!parent || typeof parent !== "object" || Array.isArray(parent) || !(field in parent)) { return false; }',
+      '    delete parent[field];',
+      '    body.raw = JSON.stringify(json, null, 2);',
+      '',
+      '    return true;',
+      '  }',
+      '',
+      '  function checkMissingKey (name, key) {',
+      '    var request = sentRequest();',
+      '',
+      '    if (!removeKey(request, key)) {',
+      '      return pm.test.skip(name, function () {});',
+      '    }',
+      '    request.url = request.url.toString();',
+      '    pm.sendRequest(request, function (error, response) {',
+      '      pm.test(name, function () {',
+      '        pm.expect(error).to.equal(null);',
+      '        pm.expect(response.code, "received " + response.code + " " + response.status + ": " +',
+      '          response.text().slice(0, 300)).to.be.within(400, 499).and.not.be.oneOf([401, 403]);',
+      '      });',
+      '    });',
+      '  }',
+      '',
+      '  // Only once this request succeeded: otherwise a rejection says nothing about the key.',
+      '  if (pm.response.code >= 200 && pm.response.code < 300) {'
+    ], keys.map(missingKeyCheck), [
+      '  }',
+      '}());'
+    ]) : [];
+  },
+
+  /**
    * Builds the `pm.test` script body (as an `exec` string array) for a single operation's contract
    * test. The generated script asserts (a) the response status code is one declared in the spec and
-   * (b) the response body validates against the declared response schema for that status.
+   * (b) the response body validates against the declared response schema for that status. A response falls
+   * under its own code if declared, else its range (`2XX`), else `default`.
    *
-   * @param {number[]} declaredCodes - explicit numeric status codes declared in the spec
-   * @param {Object} schemasByStatus - map of status-code (string) | 'default' -> resolved JSON schema
+   * @param {Array<number|string>} declaredCodes - status codes (`201`) and ranges (`2XX`) declared in the spec
+   * @param {Object} schemasByStatus - map of status code or range (string) | 'default' -> resolved JSON schema
    * @param {boolean} hasDefaultResponse - whether the spec declares a `default` response
+   * @param {Object} headersByStatus - see buildHeaderExec
+   * @param {Object[]} missingKeys - see buildMissingKeyExec
    * @returns {string[]} the script `exec` lines
    */
-  buildExec = (declaredCodes, schemasByStatus, hasDefaultResponse) => {
+  buildExec = (declaredCodes, schemasByStatus, hasDefaultResponse, headersByStatus, missingKeys) => {
     return [
       CONTRACT_TEST_MARKER,
       '// Auto-generated contract test. Regenerated when the collection is synced with its API spec;',
@@ -194,15 +435,22 @@ const _ = require('lodash'),
       'var responseSchemas = ' + JSON.stringify(schemasByStatus) + ';',
       'var specHasDefaultResponse = ' + JSON.stringify(Boolean(hasDefaultResponse)) + ';',
       '',
+      '// The declared status this response falls under: its own code, else its range (`2XX`), else none,',
+      '// so `default`.',
+      'var statusRange = Math.floor(pm.response.code / 100) + \'XX\';',
+      'var declaredStatus = declaredStatusCodes.indexOf(pm.response.code) !== -1 ? pm.response.code :',
+      '  declaredStatusCodes.indexOf(statusRange) !== -1 ? statusRange : undefined;',
+      '',
       '// A `default` response in OpenAPI matches any status code, so only assert membership when',
       '// the spec does not declare one.',
       'if (!specHasDefaultResponse) {',
       '  pm.test(\'Contract | Status code is declared in the API specification\', function () {',
-      '    pm.expect(declaredStatusCodes).to.include(pm.response.code);',
+      '    pm.expect(declaredStatus, pm.response.code + \' is not one of \' + JSON.stringify(declaredStatusCodes))',
+      '      .to.not.equal(undefined);',
       '  });',
       '}',
       '',
-      'var schemaForStatus = responseSchemas[String(pm.response.code)] || responseSchemas.default;',
+      'var schemaForStatus = declaredStatus === undefined ? responseSchemas.default : responseSchemas[declaredStatus];',
       'if (schemaForStatus) {',
       '  pm.test(\'Contract | Response body matches the schema for status \' + pm.response.code, function () {',
       '    try {',
@@ -230,7 +478,7 @@ const _ = require('lodash'),
       '    }',
       '  });',
       '}'
-    ];
+    ].concat(buildHeaderExec(headersByStatus), buildMissingKeyExec(missingKeys));
   },
 
   /**
@@ -241,6 +489,9 @@ const _ = require('lodash'),
    * @param {String} method - HTTP method (lowercase)
    * @param {Object} helpers - injected resolver(s) from schemaUtils to avoid a circular require
    * @param {Function} helpers.resolveSchema - schemaUtils.resolveSchema, used to inline $refs
+   * @param {Function} [helpers.resolvePathItemParams] - schemaUtils.resolvePathItemParams, for the
+   *   missing-key checks
+   * @param {Object} [helpers.request] - the generated request, for the missing-key checks
    * @returns {Array} an Item `event` array (empty when there is nothing to assert)
    */
   buildContractTestEvent = (context, operationItem, method, helpers) => {
@@ -253,7 +504,11 @@ const _ = require('lodash'),
     }
 
     const declaredCodes = [],
-      schemasByStatus = {};
+      schemasByStatus = {},
+      headersByStatus = {},
+      resolve = (schema) => {
+        return resolveSchema(context, schema, { isResponseSchema: true, resolveFor: RESOLVE_FOR_VALIDATION });
+      };
 
     let hasDefaultResponse = false;
 
@@ -271,18 +526,20 @@ const _ = require('lodash'),
         return;
       }
 
-      // Normalize the status code: `2XX`/`5xx` -> `200`/`500`; `default` is a catch-all.
+      // A code (`201`), a range (`2XX`, `5xx`, kept as `2XX`) or `default`, the catch-all.
       let statusKey;
 
       if (code === 'default') {
         hasDefaultResponse = true;
         statusKey = 'default';
       }
-      else if ((/^\d/).test(code)) {
-        const numericCode = _.toSafeInteger(String(code).replace(/[xX]/g, '0'));
-
-        declaredCodes.push(numericCode);
-        statusKey = String(numericCode);
+      else if ((/^\d{3}$/).test(code)) {
+        declaredCodes.push(Number(code));
+        statusKey = String(code);
+      }
+      else if ((/^[1-5]xx$/i).test(code)) {
+        statusKey = String(code).toUpperCase();
+        declaredCodes.push(statusKey);
       }
       else {
         return;
@@ -301,22 +558,48 @@ const _ = require('lodash'),
           // Skip an unresolvable body schema; the status-code assertion is still emitted.
         }
       }
+
+      // OpenAPI says a `Content-Type` entry under `headers` is ignored: `content` describes it.
+      const headers = _.compact(_.map(_.get(resolvedResponse, 'headers'), (header, name) => {
+        try {
+          const resolvedHeader = _.has(header, '$ref') ? resolve(header) : header,
+            schema = _.get(resolvedHeader, 'schema');
+
+          return name.toLowerCase() === 'content-type' ? null : { name, required: resolvedHeader.required === true,
+            schema: schema ? sanitizeContractSchema(_.cloneDeep(resolve(schema))) : {} };
+        }
+        catch (e) {
+          // Skip an unresolvable header; the other checks are still emitted.
+          return null;
+        }
+      }));
+
+      if (headers.length) {
+        headersByStatus[statusKey] = headers;
+      }
     });
 
     if (declaredCodes.length === 0 && !hasDefaultResponse) {
       return [];
     }
 
+    const { resolvePathItemParams, request } = helpers,
+      missingKeys = _.isFunction(resolvePathItemParams) && request ? missingKeysFor(context, operation,
+        resolvePathItemParams(context, [].concat(operation.parameters || []), [].concat(operationItem.parameters || []))
+          .map((param) => { return _.has(param, '$ref') ? resolveSchema(context, param) : param; }),
+        request, resolveSchema) : [];
+
     return [{
       listen: 'test',
       script: {
         type: 'text/javascript',
-        exec: buildExec(declaredCodes, schemasByStatus, hasDefaultResponse)
+        exec: buildExec(declaredCodes, schemasByStatus, hasDefaultResponse, headersByStatus, missingKeys)
       }
     }];
   };
 
 module.exports = {
   CONTRACT_TEST_MARKER,
-  buildContractTestEvent
+  buildContractTestEvent,
+  missingKeyCheck
 };

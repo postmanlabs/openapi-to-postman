@@ -2954,10 +2954,11 @@ module.exports = {
       request.headers = _.concat(request.headers, acceptHeader);
     }
 
-    // When opted in, attach a contract-test event (status-code + response-schema assertions) to the
-    // generated item. `resolveSchema` is injected to keep contractTests.js free of a circular require.
+    // When opted in, attach a contract-test event (status-code, response-schema, response-header and
+    // missing-key checks) to the generated item. The helpers are injected to keep contractTests.js free of a
+    // circular require.
     const contractTestEvent = context.computedOptions.generateContractTests ?
-      buildContractTestEvent(context, operationItem, method, { resolveSchema }) : [];
+      buildContractTestEvent(context, operationItem, method, { resolveSchema, resolvePathItemParams, request }) : [];
 
     return {
       request: Object.assign({
