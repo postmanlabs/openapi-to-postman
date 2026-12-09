@@ -1,4 +1,5 @@
 const expect = require('chai').expect,
+  _ = require('lodash'),
   AjvModule = require('ajv'),
   Ajv = AjvModule.default || AjvModule,
   Converter = require('../../dist/index.js'),
@@ -151,7 +152,7 @@ describe('generateContractTests option', function () {
                 'data.name should be string, data should have required property \'owner\'');
             } } }
           },
-          expect: () => { return { to: { include: () => { return undefined; } } }; },
+          expect,
           test: (name, run) => {
             try { run(); }
             catch (e) { failures.push(e.message); }
@@ -260,4 +261,190 @@ describe('generateContractTests — embedded schema is JSON-Schema compliant', f
 
     expect(function () { return ajv.compile(schema200); }).to.not.throw();
   });
+});
+
+describe('generateContractTests — status ranges, response headers and missing keys', function () {
+  // The sandbox's jsonSchema assertion, which validates any value with Ajv (6 there, with formats built in).
+  require('chai').Assertion.addMethod('jsonSchema', function (schema) {
+    const validator = require('ajv-formats')(new Ajv({ allErrors: true, logger: false }));
+
+    this.assert(validator.validate(schema, this._obj),
+      `expected data to satisfy schema but found following errors: ${validator.errorsText()}`,
+      'expected data to not satisfy schema');
+  });
+
+  const str = { type: 'string' },
+    json = (schema, example) => { return { content: { 'application/json': { schema, example } } }; },
+    spec = {
+      openapi: '3.0.0',
+      info: { title: 'Pets', version: '1.0.0' },
+      components: {
+        headers: { RequestId: { schema: str } },
+        parameters: { Container: { name: 'containerId', in: 'query', required: true, schema: str, example: 'ws-1' } }
+      },
+      paths: {
+        '/pets': {
+          post: {
+            parameters: [{ $ref: '#/components/parameters/Container' },
+              { name: 'limit', in: 'query', schema: { type: 'integer' }, example: 5 },
+              { name: 'x-socket-id', in: 'header', required: true, schema: str, example: 's-1' }],
+            requestBody: json({ type: 'object', required: ['name', 'missing'], properties: { name: str, missing: str,
+              owner: { type: 'object', required: ['accountId'], properties: { accountId: str } },
+              vet: { type: 'object', required: ['vetId'], properties: { vetId: str } },
+              tags: { type: 'array', items: { type: 'object', required: ['label'], properties: { label: str } } } } },
+            { name: 'Rex', owner: { accountId: 'a-1' }, tags: [{ label: 'x' }] }),
+            responses: {
+              201: { description: 'created', headers: {
+                Location: { required: true, schema: { type: 'string', format: 'uri' } },
+                'X-RateLimit-Remaining': { schema: { type: 'integer' } },
+                'Content-Type': { schema: str }
+              } },
+              '4XX': { description: 'bad' },
+              default: { description: 'error', headers: { 'X-Request-Id': { $ref: '#/components/headers/RequestId' } } }
+            }
+          }
+        },
+        '/pets/{petId}': {
+          delete: {
+            parameters: [{ name: 'petId', in: 'path', required: true, schema: str },
+              { name: 'reason', in: 'query', required: true, schema: str, example: 'test' }],
+            responses: { '2XX': { description: 'deleted', content: { 'application/json': {
+              schema: { type: 'object', required: ['deleted'], properties: { deleted: { type: 'boolean' } } } } } } }
+          }
+        }
+      }
+    },
+    // The parts of `pm` the generated script uses.
+    run = (exec, { code, headers = {}, body = {}, variantCodes = [] }) => {
+      const outcome = { passed: [], failed: {}, skipped: [], variants: [] },
+        test = (name, fn) => {
+          try { fn(); outcome.passed.push(name); }
+          catch (error) { outcome.failed[name] = error.message; }
+        },
+        sent = new (require('postman-collection').Request)({
+          method: 'POST', url: 'https://api.example.com/pets?containerId=ws-1&limit=5',
+          header: [{ key: 'Authorization', value: 'Bearer tok' }, { key: 'x-socket-id', value: 's-1' },
+            { key: 'Content-Length', value: '42' }],
+          body: { mode: 'raw', raw: JSON.stringify({ name: 'Rex', owner: { accountId: 'a-1' } }) }
+        });
+
+      test.skip = (name) => { outcome.skipped.push(name); };
+      // eslint-disable-next-line no-new-func
+      new Function('pm', 'require', exec)({
+        test,
+        expect,
+        request: sent,
+        response: { code, json: () => { return body; }, to: { have: { jsonSchema: _.noop } },
+          headers: { get: (name) => {
+            return _.find(headers, (value, key) => { return _.toLower(key) === _.toLower(name); });
+          } } },
+        sendRequest: (variant, callback) => {
+          const variantCode = variantCodes[outcome.variants.length];
+
+          outcome.variants.push(variant);
+          callback(null, { code: variantCode, status: String(variantCode), text: () => { return '{}'; } });
+        }
+      }, require);
+
+      return outcome;
+    },
+    header = (name) => { return `Contract | Response header "${name}" matches the spec`; },
+    missing = (label) => { return `Request | Should reject without ${label}`; };
+
+  let post, del;
+
+  before(function (done) {
+    Converter.convertV2WithTypes({ type: 'json', data: spec },
+      { generateContractTests: true, parametersResolution: 'Example' }, (err, result) => {
+        expect(err).to.be.null;
+
+        const items = collectRequestItems(result.output[0].data.item),
+          script = (method) => {
+            return getContractTestEvent(_.find(items, (item) => { return item.request.method === method; }))
+              .script.exec.join('\n');
+          };
+
+        post = script('POST');
+        del = script('DELETE');
+        done();
+      });
+  });
+
+  it('should match a status to its own code, else its range, else default', function () {
+    const declared = 'Contract | Status code is declared in the API specification';
+
+    expect(post).to.include('var declaredStatusCodes = [201,"4XX"];');
+    // A 2xx other than 200 falls under 2XX, and is checked against its schema.
+    expect(del).to.include('var declaredStatusCodes = ["2XX"];')
+      .and.include('"2XX":{"type":"object","required":["deleted"]');
+    expect(run(del, { code: 204 }).passed).to.include(declared);
+    expect(run(del, { code: 302 }).failed[declared]).to.match(/^302 is not one of \["2XX"\]/);
+  });
+
+  it('should check every declared response header for the status that came back', function () {
+    const valid = run(post, { code: 201, headers: { location: 'https://api.example.com/pets/1',
+        'X-RateLimit-Remaining': '42' }, variantCodes: [400, 400, 400, 400] }),
+      wrong = run(post, { code: 201, headers: { Location: 'not a uri', 'X-RateLimit-Remaining': 'abc' },
+        variantCodes: [400, 400, 400, 400] }),
+      absent = run(post, { code: 201, variantCodes: [400, 400, 400, 400] });
+
+    // Content-Type under `headers` is ignored, as OpenAPI says; a $ref header is resolved.
+    expect(post).to.not.include(header('Content-Type'));
+    expect(post).to.include('if (declaredStatus === 201) {')
+      .and.include('else if (declaredStatus === undefined) {\n    checkResponseHeader(' +
+        '"Contract | Response header \\"X-Request-Id\\" matches the spec", "X-Request-Id", false, {"type":"string"});');
+    expect(valid.passed).to.include.members([header('Location'), header('X-RateLimit-Remaining')]);
+    expect(wrong.failed[header('Location')]).to.match(/^Location: "not a uri": .* match format "uri"/);
+    expect(wrong.failed[header('X-RateLimit-Remaining')]).to.match(/^X-RateLimit-Remaining: "abc": .* be integer/);
+    // Only a required header fails when it isn't sent.
+    expect(absent.failed[header('Location')]).to.match(/^Location is required but missing/);
+    expect(absent.passed).to.include(header('X-RateLimit-Remaining'));
+    // A declared 4XX has no headers: the default's aren't checked for it.
+    expect(_.keys(run(post, { code: 400 }).failed).concat(run(post, { code: 400 }).passed))
+      .to.not.include(header('X-Request-Id'));
+    expect(run(post, { code: 500 }).passed).to.include(header('X-Request-Id'));
+  });
+
+  it('should list each required query, header and body key the request sends, and none for a delete', function () {
+    // A $ref parameter is resolved; optional ones, fields the example doesn't send (`missing`), objects it
+    // doesn't have (`vet`) and keys inside arrays get no check.
+    expect(post.match(/^ {4}checkMissingKey\(.*\);$/gm)).to.eql([
+      '    checkMissingKey("Request | Should reject without query param - containerId", ' +
+        '{"in":"query","name":"containerId"});',
+      '    checkMissingKey("Request | Should reject without header param - x-socket-id", ' +
+        '{"in":"header","name":"x-socket-id"});',
+      '    checkMissingKey("Request | Should reject without body param - name", {"in":"body","path":["name"]});',
+      '    checkMissingKey("Request | Should reject without body param - owner.accountId", ' +
+        '{"in":"body","path":["owner","accountId"]});'
+    ]);
+    expect(del).to.not.include('checkMissingKey(');
+  });
+
+  it('should send the request again without each key once it succeeded, expecting a 4xx but not 401/403',
+    function () {
+      const outcome = run(post, { code: 201, headers: { Location: 'https://api.example.com/pets/1' },
+          variantCodes: [400, 422, 401, 201] }),
+        names = [missing('query param - containerId'), missing('header param - x-socket-id'),
+          missing('body param - name'), missing('body param - owner.accountId')];
+
+      // The request as sent, with one key left out each time and without the headers the runtime computed.
+      expect(outcome.variants.map((variant) => {
+        return [variant.method, variant.url, _.map(variant.header, 'key'), JSON.parse(variant.body.raw)];
+      })).to.eql([
+        ['POST', 'https://api.example.com/pets?limit=5', ['Authorization', 'x-socket-id'],
+          { name: 'Rex', owner: { accountId: 'a-1' } }],
+        ['POST', 'https://api.example.com/pets?containerId=ws-1&limit=5', ['Authorization'],
+          { name: 'Rex', owner: { accountId: 'a-1' } }],
+        ['POST', 'https://api.example.com/pets?containerId=ws-1&limit=5', ['Authorization', 'x-socket-id'],
+          { owner: { accountId: 'a-1' } }],
+        ['POST', 'https://api.example.com/pets?containerId=ws-1&limit=5', ['Authorization', 'x-socket-id'],
+          { name: 'Rex', owner: {} }]
+      ]);
+      expect(_.intersection(outcome.passed, names)).to.eql(names.slice(0, 2));
+      expect(outcome.failed[names[2]]).to.match(/expected 401 to not be one of \[ 401, 403 \]$/);
+      expect(outcome.failed[names[3]]).to.match(/expected 201 to be within 400\.\.499$/);
+
+      // Nothing is sent, and no check is added, when the request itself failed.
+      expect(_.pick(run(post, { code: 400 }), ['variants', 'skipped'])).to.eql({ variants: [], skipped: [] });
+    });
 });
