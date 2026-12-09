@@ -98,6 +98,13 @@ export interface ContractTestResult extends CollectionResult {
     inputs: object[];
 
     /**
+     * Values the requests' auth needs, one entry per auth: `{ auth, in, name, variables, requests }`, e.g.
+     * `{ auth: 'apikey', in: 'header', name: 'X-Api-Key', variables: ['apiKey'], requests: 31 }`. The caller
+     * supplies them, e.g. as environment variables. Empty when credential headers replace the spec's auth.
+     */
+    credentials: object[];
+
+    /**
      * What keeps the collection from running as generated: an `exclude` entry that matches nothing, a value
      * whose producer cannot run before its consumer (a dependency cycle), or a value a request body has no
      * place for.
@@ -263,7 +270,7 @@ export interface ContractTestOptions {
   /**
    * Headers sent on every request, replacing same-named headers from the spec. Without a value, the value is
    * `{{camelCase(name)}}`. Credential headers (Authorization, Proxy-Authorization, Cookie, or a name with token,
-   * key, secret, session or auth) replace the spec's own auth and are left out of the no-token checks.
+   * key, secret, session or auth) replace the spec's own auth, and the credential checks remove or replace them.
    */
   headers?: Array<{ name: string; value?: string }>;
 }

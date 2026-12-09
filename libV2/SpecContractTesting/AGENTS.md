@@ -132,24 +132,31 @@ It's used internally. Spec order is never used anywhere.
 
 ## Collection (`collection.js`)
 
-Requests are emitted in three phases, numbered `1.`, `2.`, ... only once included (no gaps):
+Requests are emitted in two phases, numbered `1.`, `2.`, ... only once included (no gaps):
 
 1. **Requests**, every resource in order. Each step keeps the converter's contract test script (below), asserts
    `Request | Succeeds (2xx)` and saves the values later steps need.
-2. **No-token checks**, for every `GET` whose effective auth isn't `noauth` (or every `GET` when credential
-   headers are given), sorted by key: sent with `noauth`, without credential headers and with the real linked
-   ids, expecting 401 or 403. They run while the resources still exist, so a
-   rejection can only be about the token.
-3. **Teardown**: deletes, each followed by a read expecting 404 (`deleted_<variable>`).
+2. **Teardown**: deletes, each followed by a read expecting 404 (`deleted_<variable>`).
 
 **The converter's contract test script** (`libV2/CollectionGeneration/contractTests.js`, #977) comes with every
-request step: the status is declared (a code, else its range such as `2XX`, else `default`), the body matches its
-schema, each declared response header matches the spec, and the missing-key checks. Once the request succeeded,
-it's sent again with `pm.sendRequest` once per required query, header and body key it sends, with that key left
-out, expecting a 4xx other than 401/403: `Request | Should reject without query param - containerId`. Deletes get
-none, and on a 404 step they don't run (not a 2xx). This module only drops the check for a header the caller sends
-with `headers` (`withoutCallerHeaderChecks`, using `missingKeyCheck` from `contractTests.js`), since that header is
-always sent.
+request step. All checks are generated there:
+
+| Check | Passes when |
+|---|---|
+| `Contract \| Status code is declared in the API specification` | The status is declared: its own code, else its range (`2XX`), else `default`. Left out when the spec has `default` |
+| `Contract \| Response body matches the schema for status <code>` | The body matches that status's schema |
+| `Contract \| Response header "<name>" matches the spec` | One per header declared for that status: a required one is sent; any one sent matches its schema |
+| `Request \| Should reject without <in> param - <name>` | Once the request succeeded: sent again without that required query, header or body key, it gets 400-499 but not 401/403 |
+| `Request \| Should reject without credentials` | Once the request succeeded: sent again without its credentials, it gets 401/403 |
+| `Request \| Should reject invalid credentials` | Once the request succeeded: sent again with invalid ones (`Bearer invalid`, basic `invalid:invalid`, `invalid`), it gets 401/403 |
+
+The re-sends copy `pm.request` as it was sent, without `Content-Length`, `Host` and `Postman-Token`. They're
+skipped when the request no longer sends what they change, and don't run on a 404 step (not a 2xx). Deletes get
+none; operations the spec marks public (`security: []`) get no credential checks. Nothing is cleaned up when a
+write is wrongly accepted. This module adjusts two things for `headers` the caller sends: a required header's
+missing-key check is dropped (`withoutCallerHeaderChecks`, via `missingKeyCheck`), since it's always sent, and
+credential headers, which replace the spec's auth, become what the credential checks remove or replace
+(`withCredentials`).
 
 **A request is left out only when excluded, or when a linked value has no place in it** (e.g. an XML body),
 which is reported in `errors`. Every path parameter is linked or an input, so no request is sent with a
@@ -171,17 +178,15 @@ them.
 | `expectSuccess` | test | `Request | Succeeds (2xx)` |
 | `markDeleted` | test | On 2xx, keeps the ids as `deleted_<variable>` and clears the originals |
 | `expectGone` | test | `Request | Deleted resource is gone (404)` |
-| `expectNoTokenRejected` | test | 401 or 403 |
 
-The converter's contract test script is kept on every request and teardown step; the no-token checks don't
-have it.
+The converter's contract test script is kept on every request and teardown step.
 
 **Request values:** the converter fills requests from the spec's examples, falling back to values generated
 from the schema (strings become `"string"`, numbers are random). This module only replaces linked values with
 `{{variable}}`.
 
 **Other output details:** `headers` are sent on every request, replacing same-named spec headers; credential
-headers replace the spec's auth and are left out of the no-token checks. Item ids are `ct-${hash(stepId)}`. `info._postman_id` is derived from the spec hash.
+headers replace the spec's auth, and the credential checks remove or replace them. Item ids are `ct-${hash(stepId)}`. `info._postman_id` is derived from the spec hash.
 Request and response content is left exactly as the converter produced it. Neither inputs nor values saved
 during the run are declared as collection variables.
 
@@ -196,7 +201,7 @@ convertV2WithTypes(spec, { generateContractTests: true, parametersResolution: 'E
 | Option | Type | Effect |
 |---|---|---|
 | `exclude` | `string[]` | Operations not to run, as `METHOD /path`, where `*` matches anything (case-insensitive). An entry matching no operation is reported in `errors` |
-| `headers` | `{ name, value? }[]` | Sent on every request; without a value, `{{camelCase(name)}}` (`X-Api-Key` -> `{{xApiKey}}`). Credential headers (Authorization, Proxy-Authorization, Cookie, or a name with token, key, secret, session or auth) replace the spec's auth and are left out of the no-token checks |
+| `headers` | `{ name, value? }[]` | Sent on every request; without a value, `{{camelCase(name)}}` (`X-Api-Key` -> `{{xApiKey}}`). Credential headers (Authorization, Proxy-Authorization, Cookie, or a name with token, key, secret, session or auth) replace the spec's auth, and the credential checks remove or replace them |
 
 Result: `{ result: true, output: [{ type: 'collection', data }], summary }` or `{ result: false, reason }`.
 
@@ -205,6 +210,7 @@ Result: `{ result: true, output: [{ type: 'collection', data }], summary }` or `
 | `excluded` | Operations left out by `exclude`, sorted |
 | `links` | `{ variable, producer: { operation, value: $response.body#<pointer> }, consumers: [{ operation, param }] }` |
 | `inputs` | `{ variable, consumers }` for values no response returns, which the caller supplies |
+| `credentials` | `{ auth, in, name, variables, requests }` for the values the requests' auth needs (`credentialValues`), e.g. `apiKey` for an API key in the `X-Api-Key` header. Empty when credential headers replace the spec's auth; OAuth 2 is left out (no token to fill in) |
 | `errors` | Strings: an `exclude` entry matching nothing, a producer that can't run before its consumer, a value a request body has no place for |
 
 Types: `ContractTestOptions` and `ContractTestResult` in `types/index.ts`.
@@ -242,12 +248,15 @@ or a spec's cloud ID; specifications that are not OpenAPI exit 2.
 
 The collection is built and run in memory; nothing is saved. Inputs come from the environment: `-e`, or without
 it `postman/environments/<spec title> Contract Tests.environment.yaml` (`lib/commands/spec/contract-environment.ts`),
-created with the inputs left empty when missing and never changed afterwards, plus `--env-var`. Before running,
-inputs still empty there are listed with the requests that need them; a cloud `-e` is only checked by the run.
+created with the inputs and the auth values (`credentials`, secret, each described with where it's sent and the
+`-H` that can replace it) left empty when missing and never changed afterwards, plus `--env-var`. Before running,
+values still empty there are listed (exit 8): an auth value as `Missing authentication credentials: API key in the
+X-Api-Key header, for 31 requests: set apiKey in …, or pass --env-var apiKey=<value>, or send it with -H
+"X-Api-Key: <value>"`, an input with the requests that need it. A cloud `-e` is only checked by the run.
 Environment values override what's sent by exact name (below); the command lists the chained values they replace.
 Exit codes: 0 passed,
 1 a check failed or an error, 2 not OpenAPI, a bad flag or a `--spec-ref` problem, 3 auth failure, 8 nothing
-was run (`errors` or missing inputs).
+was run (`errors`, missing inputs or auth values).
 
 ## Environment overrides
 
@@ -312,7 +321,6 @@ The CLI does the rest (`lib/commands/spec/contract-collection.ts`):
 - **Invariants run on every fixture in that folder**, so a new fixture is covered automatically:
   - every linked value is saved before it's used, no input is declared as a collection variable, and both are guarded
   - every path id is linked
-  - no-token checks run before any teardown delete and send no auth
   - each 404 check follows a delete of the same resource; children are deleted before parents
   - the same run order and collection id however the spec is laid out
   - adding an unrelated endpoint doesn't change existing links
