@@ -245,7 +245,7 @@ const _ = require('lodash'),
    * The required keys the generated request sends, for the missing-key checks: query and header parameters,
    * and body fields from the schema's `required` lists: top level and in nested objects of a JSON body (not
    * inside arrays), top level only in a form body. Path parameters can't be left out of a URL, so they get
-   * none. Deletes get none: a wrongly accepted one would remove the resource.
+   * none.
    *
    * @param {Object} context - conversion context
    * @param {Object} operation - the OpenAPI operation
@@ -287,8 +287,6 @@ const _ = require('lodash'),
         return _.isPlainObject(parent) && _.has(parent, _.last(path));
       };
 
-    if (_.toLower(_.get(request, 'method')) === 'delete') { return []; }
-
     let schema;
 
     try {
@@ -306,6 +304,62 @@ const _ = require('lodash'),
   },
 
   /**
+   * Where a request's credentials go, from the auth the converter gives it: an API key's header or query
+   * parameter, else the `Authorization` header. None without auth, or for an operation the spec marks public
+   * (`security: []`), which still inherits the collection's auth.
+   *
+   * @param {Object} operation - the OpenAPI operation
+   * @param {Object} auth - Postman auth the request sends: its own, else the collection's
+   * @returns {Object[]} { in: header|query, name }
+   */
+  credentialsFor = (operation, auth) => {
+    const type = _.get(auth, 'type'),
+      option = (key) => { return _.get(_.find(_.get(auth, type), { key }), 'value'); };
+
+    if (!type || type === 'noauth' || _.isEqual(operation.security, [])) { return []; }
+
+    return type === 'apikey' ? [{ in: option('in') === 'query' ? 'query' : 'header', name: option('key') }] :
+      [{ in: 'header', name: 'Authorization' }];
+  },
+
+  CREDENTIAL_CHECKS = [
+    ['Request | Should reject without credentials', 'remove'],
+    ['Request | Should reject invalid credentials', 'replace']
+  ],
+
+  /**
+   * The credential checks, as lines of the generated script.
+   *
+   * @param {Object[]} credentials - from credentialsFor
+   * @returns {String[]} `    checkCredentials("<test name>", "remove"|"replace", <credentials>);`, or none
+   */
+  credentialChecks = (credentials) => {
+    return credentials.length ? CREDENTIAL_CHECKS.map(([name, action]) => {
+      return `    checkCredentials(${JSON.stringify(name)}, ${JSON.stringify(action)}, ${JSON.stringify(credentials)});`;
+    }) : [];
+  },
+
+  /**
+   * Points a script's credential checks at other credentials, e.g. the headers a caller sends in place of the
+   * spec's auth.
+   *
+   * @param {String[]} exec - a contract-test script
+   * @param {Object[]} credentials - { in: header|query, name }
+   * @returns {String[]} the script with its credential checks changed
+   */
+  withCredentials = (exec, credentials) => {
+    const lines = credentialChecks(credentials);
+
+    return exec.map((line) => {
+      const index = _.findIndex(CREDENTIAL_CHECKS, ([name]) => {
+        return line.startsWith(`    checkCredentials(${JSON.stringify(name)},`);
+      });
+
+      return index === -1 ? line : lines[index];
+    });
+  },
+
+  /**
    * One missing-key check, as a line of the generated script. Exported so a caller that sends a header itself
    * (e.g. an API key) can leave out its check.
    *
@@ -320,19 +374,24 @@ const _ = require('lodash'),
   },
 
   /**
-   * Script lines for the missing-key checks: once the request succeeded, it's sent again once per required key
-   * with that key left out, expecting a 4xx other than 401/403 (an auth rejection says nothing about the key).
-   * Each copy is the request as it was sent, so it has the same auth, headers and values, without the headers
-   * the runtime computed for it. A check is skipped when the request no longer sends the key. Nothing is
-   * cleaned up when a create is wrongly accepted.
+   * Script lines for the checks on rejections. Once the request succeeded, it's sent again with one thing
+   * changed: without one required key, expecting a 4xx other than 401/403 (an auth rejection says nothing about
+   * the key), and without its credentials or with invalid ones, expecting 401/403. Each copy is the request as
+   * it was sent, so it has the same auth, headers and values, without the headers the runtime computed for it.
+   * A check is skipped when the request no longer sends what it changes. Nothing is cleaned up when a create is
+   * wrongly accepted.
    *
    * @param {Object[]} keys - from missingKeysFor
-   * @returns {String[]} exec lines, or none without keys
+   * @param {Object[]} credentials - from credentialsFor
+   * @returns {String[]} exec lines, or none without keys or credentials
    */
-  buildMissingKeyExec = (keys) => {
-    return keys.length ? [].concat([
+  buildRejectionExec = (keys, credentials) => {
+    if (!keys.length && !credentials.length) { return []; }
+
+    return [].concat([
       '',
-      '// Missing-key checks: this request sent again without each required key, expecting a 4xx.',
+      '// Rejection checks: once this request succeeded, it\'s sent again without a required key, or without',
+      '// valid credentials.',
       '(function () {',
       '  function sentRequest () {',
       '    var sent = pm.request.toJSON();',
@@ -347,6 +406,19 @@ const _ = require('lodash'),
       '      body: sent.body',
       '    };',
       '  }',
+      '',
+      '  // Sends the changed copy and checks the status it gets.',
+      '  function sendAgain (name, request, expectStatus) {',
+      '    request.url = request.url.toString();',
+      '    pm.sendRequest(request, function (error, response) {',
+      '      pm.test(name, function () {',
+      '        pm.expect(error).to.equal(null);',
+      '        expectStatus(pm.expect(response.code, "received " + response.code + " " + response.status + ": " +',
+      '          response.text().slice(0, 300)));',
+      '      });',
+      '    });',
+      '  }'
+    ], !keys.length ? [] : [
       '',
       '  // Removes the key from the request; false when the request doesn\'t send it.',
       '  function removeKey (request, key) {',
@@ -395,22 +467,61 @@ const _ = require('lodash'),
       '    if (!removeKey(request, key)) {',
       '      return pm.test.skip(name, function () {});',
       '    }',
-      '    request.url = request.url.toString();',
-      '    pm.sendRequest(request, function (error, response) {',
-      '      pm.test(name, function () {',
-      '        pm.expect(error).to.equal(null);',
-      '        pm.expect(response.code, "received " + response.code + " " + response.status + ": " +',
-      '          response.text().slice(0, 300)).to.be.within(400, 499).and.not.be.oneOf([401, 403]);',
-      '      });',
-      '    });',
+      '    sendAgain(name, request, function (status) { status.to.be.within(400, 499).and.not.be.oneOf([401, 403]); });',
+      '  }'
+    ], !credentials.length ? [] : [
+      '',
+      '  // An invalid value of the same kind: `Bearer invalid`, basic `invalid:invalid`, else `invalid`.',
+      '  function invalidCredential (value) {',
+      '    var scheme = String(value).split(" ")[0];',
+      '',
+      '    if (/^basic$/i.test(scheme)) { return scheme + " aW52YWxpZDppbnZhbGlk"; }',
+      '',
+      '    return String(value).indexOf(" ") === -1 ? "invalid" : scheme + " invalid";',
       '  }',
       '',
-      '  // Only once this request succeeded: otherwise a rejection says nothing about the key.',
+      '  // Removes the credentials, or replaces them with invalid ones; false when the request sends none of them.',
+      '  function changeCredentials (request, action, credentials) {',
+      '    var changed = false;',
+      '',
+      '    credentials.forEach(function (credential) {',
+      '      var entries = credential.in === "query" ? request.url.query.all() : request.header,',
+      '        matches = entries.filter(function (entry) {',
+      '          return !entry.disabled && (credential.in === "query" ? entry.key === credential.name :',
+      '            entry.key.toLowerCase() === credential.name.toLowerCase());',
+      '        });',
+      '',
+      '      changed = changed || matches.length > 0;',
+      '      if (action === "replace") {',
+      '        matches.forEach(function (entry) { entry.value = invalidCredential(entry.value); });',
+      '      }',
+      '      else if (credential.in === "query") {',
+      '        request.url.query.remove(function (entry) { return matches.indexOf(entry) !== -1; });',
+      '      }',
+      '      else {',
+      '        request.header = request.header.filter(function (entry) { return matches.indexOf(entry) === -1; });',
+      '      }',
+      '    });',
+      '',
+      '    return changed;',
+      '  }',
+      '',
+      '  function checkCredentials (name, action, credentials) {',
+      '    var request = sentRequest();',
+      '',
+      '    if (!changeCredentials(request, action, credentials)) {',
+      '      return pm.test.skip(name, function () {});',
+      '    }',
+      '    sendAgain(name, request, function (status) { status.to.be.oneOf([401, 403]); });',
+      '  }'
+    ], [
+      '',
+      '  // Only once this request succeeded: otherwise a rejection says nothing about what was changed.',
       '  if (pm.response.code >= 200 && pm.response.code < 300) {'
-    ], keys.map(missingKeyCheck), [
+    ], keys.map(missingKeyCheck), credentialChecks(credentials), [
       '  }',
       '}());'
-    ]) : [];
+    ]);
   },
 
   /**
@@ -423,10 +534,11 @@ const _ = require('lodash'),
    * @param {Object} schemasByStatus - map of status code or range (string) | 'default' -> resolved JSON schema
    * @param {boolean} hasDefaultResponse - whether the spec declares a `default` response
    * @param {Object} headersByStatus - see buildHeaderExec
-   * @param {Object[]} missingKeys - see buildMissingKeyExec
+   * @param {Object[]} missingKeys - see buildRejectionExec
+   * @param {Object[]} credentials - see buildRejectionExec
    * @returns {string[]} the script `exec` lines
    */
-  buildExec = (declaredCodes, schemasByStatus, hasDefaultResponse, headersByStatus, missingKeys) => {
+  buildExec = (declaredCodes, schemasByStatus, hasDefaultResponse, headersByStatus, missingKeys, credentials) => {
     return [
       CONTRACT_TEST_MARKER,
       '// Auto-generated contract test. Regenerated when the collection is synced with its API spec;',
@@ -478,7 +590,7 @@ const _ = require('lodash'),
       '    }',
       '  });',
       '}'
-    ].concat(buildHeaderExec(headersByStatus), buildMissingKeyExec(missingKeys));
+    ].concat(buildHeaderExec(headersByStatus), buildRejectionExec(missingKeys, credentials));
   },
 
   /**
@@ -492,6 +604,7 @@ const _ = require('lodash'),
    * @param {Function} [helpers.resolvePathItemParams] - schemaUtils.resolvePathItemParams, for the
    *   missing-key checks
    * @param {Object} [helpers.request] - the generated request, for the missing-key checks
+   * @param {Object} [helpers.auth] - the auth it sends (its own, else the collection's), for the credential checks
    * @returns {Array} an Item `event` array (empty when there is nothing to assert)
    */
   buildContractTestEvent = (context, operationItem, method, helpers) => {
@@ -583,8 +696,11 @@ const _ = require('lodash'),
       return [];
     }
 
-    const { resolvePathItemParams, request } = helpers,
-      missingKeys = _.isFunction(resolvePathItemParams) && request ? missingKeysFor(context, operation,
+    // Deletes get no rejection checks: a wrongly accepted one would remove the resource.
+    const { resolvePathItemParams, request, auth } = helpers,
+      isDelete = _.toLower(_.get(request, 'method')) === 'delete',
+      credentials = isDelete ? [] : credentialsFor(operation, auth),
+      missingKeys = !isDelete && _.isFunction(resolvePathItemParams) && request ? missingKeysFor(context, operation,
         resolvePathItemParams(context, [].concat(operation.parameters || []), [].concat(operationItem.parameters || []))
           .map((param) => { return _.has(param, '$ref') ? resolveSchema(context, param) : param; }),
         request, resolveSchema) : [];
@@ -593,7 +709,7 @@ const _ = require('lodash'),
       listen: 'test',
       script: {
         type: 'text/javascript',
-        exec: buildExec(declaredCodes, schemasByStatus, hasDefaultResponse, headersByStatus, missingKeys)
+        exec: buildExec(declaredCodes, schemasByStatus, hasDefaultResponse, headersByStatus, missingKeys, credentials)
       }
     }];
   };
@@ -601,5 +717,6 @@ const _ = require('lodash'),
 module.exports = {
   CONTRACT_TEST_MARKER,
   buildContractTestEvent,
-  missingKeyCheck
+  missingKeyCheck,
+  withCredentials
 };

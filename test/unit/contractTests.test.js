@@ -263,7 +263,7 @@ describe('generateContractTests — embedded schema is JSON-Schema compliant', f
   });
 });
 
-describe('generateContractTests — status ranges, response headers and missing keys', function () {
+describe('generateContractTests — status ranges, response headers, missing keys and credentials', function () {
   // The sandbox's jsonSchema assertion, which validates any value with Ajv (6 there, with formats built in).
   require('chai').Assertion.addMethod('jsonSchema', function (schema) {
     const validator = require('ajv-formats')(new Ajv({ allErrors: true, logger: false }));
@@ -278,13 +278,20 @@ describe('generateContractTests — status ranges, response headers and missing 
     spec = {
       openapi: '3.0.0',
       info: { title: 'Pets', version: '1.0.0' },
+      security: [{ bearer: [] }],
       components: {
+        securitySchemes: { bearer: { type: 'http', scheme: 'bearer' },
+          key: { type: 'apiKey', in: 'query', name: 'k' } },
         headers: { RequestId: { schema: str } },
         parameters: { Container: { name: 'containerId', in: 'query', required: true, schema: str, example: 'ws-1' } }
       },
       paths: {
+        '/me': { get: { responses: { 200: { description: 'ok' } } } },
+        '/keyed': { get: { security: [{ key: [] }], responses: { 200: { description: 'ok' } } } },
         '/pets': {
           post: {
+            // Public, so only the missing-key checks.
+            security: [],
             parameters: [{ $ref: '#/components/parameters/Container' },
               { name: 'limit', in: 'query', schema: { type: 'integer' }, example: 5 },
               { name: 'x-socket-id', in: 'header', required: true, schema: str, example: 's-1' }],
@@ -315,15 +322,16 @@ describe('generateContractTests — status ranges, response headers and missing 
       }
     },
     // The parts of `pm` the generated script uses.
-    run = (exec, { code, headers = {}, body = {}, variantCodes = [] }) => {
+    run = (exec, { code, headers = {}, body = {}, variantCodes = [], authorization = 'Bearer tok',
+      url = 'https://api.example.com/pets?containerId=ws-1&limit=5' }) => {
       const outcome = { passed: [], failed: {}, skipped: [], variants: [] },
         test = (name, fn) => {
           try { fn(); outcome.passed.push(name); }
           catch (error) { outcome.failed[name] = error.message; }
         },
         sent = new (require('postman-collection').Request)({
-          method: 'POST', url: 'https://api.example.com/pets?containerId=ws-1&limit=5',
-          header: [{ key: 'Authorization', value: 'Bearer tok' }, { key: 'x-socket-id', value: 's-1' },
+          method: 'POST', url,
+          header: [{ key: 'Authorization', value: authorization }, { key: 'x-socket-id', value: 's-1' },
             { key: 'Content-Length', value: '42' }],
           body: { mode: 'raw', raw: JSON.stringify({ name: 'Rex', owner: { accountId: 'a-1' } }) }
         });
@@ -351,7 +359,7 @@ describe('generateContractTests — status ranges, response headers and missing 
     header = (name) => { return `Contract | Response header "${name}" matches the spec`; },
     missing = (label) => { return `Request | Should reject without ${label}`; };
 
-  let post, del;
+  let post, del, me, keyed;
 
   before(function (done) {
     Converter.convertV2WithTypes({ type: 'json', data: spec },
@@ -359,13 +367,16 @@ describe('generateContractTests — status ranges, response headers and missing 
         expect(err).to.be.null;
 
         const items = collectRequestItems(result.output[0].data.item),
-          script = (method) => {
-            return getContractTestEvent(_.find(items, (item) => { return item.request.method === method; }))
-              .script.exec.join('\n');
+          script = (method, path) => {
+            return getContractTestEvent(_.find(items, (item) => {
+              return item.request.method === method && (!path || item.request.url.path.join('/') === path);
+            })).script.exec.join('\n');
           };
 
         post = script('POST');
         del = script('DELETE');
+        me = script('GET', 'me');
+        keyed = script('GET', 'keyed');
         done();
       });
   });
@@ -447,4 +458,47 @@ describe('generateContractTests — status ranges, response headers and missing 
       // Nothing is sent, and no check is added, when the request itself failed.
       expect(_.pick(run(post, { code: 400 }), ['variants', 'skipped'])).to.eql({ variants: [], skipped: [] });
     });
+
+  it('should check credentials where the request sends them, except for public operations and deletes', function () {
+    const lines = (script) => { return script.match(/^ {4}checkCredentials\(.*\);$/gm) || []; };
+
+    expect(lines(me)).to.eql([
+      '    checkCredentials("Request | Should reject without credentials", "remove", ' +
+        '[{"in":"header","name":"Authorization"}]);',
+      '    checkCredentials("Request | Should reject invalid credentials", "replace", ' +
+        '[{"in":"header","name":"Authorization"}]);'
+    ]);
+    expect(lines(keyed)[0]).to.include('[{"in":"query","name":"k"}]');
+    expect(lines(post)).to.eql([]);
+    expect(lines(del)).to.eql([]);
+  });
+
+  it('should send the request again without its credentials and with invalid ones, expecting 401/403', function () {
+    const names = ['Request | Should reject without credentials', 'Request | Should reject invalid credentials'],
+      bearer = run(me, { code: 200, variantCodes: [401, 200] }),
+      basic = run(me, { code: 200, authorization: 'Basic dTpw', variantCodes: [403, 401] }),
+      key = run(keyed, { code: 200, url: 'https://api.example.com/keyed?k=secret&limit=5', variantCodes: [401, 401] });
+
+    expect(bearer.variants.map((variant) => { return _.map(variant.header, 'value'); }))
+      .to.eql([['s-1'], ['Bearer invalid', 's-1']]);
+    expect(bearer.passed).to.include(names[0]);
+    expect(bearer.failed[names[1]]).to.match(/expected 200 to be one of \[ 401, 403 \]$/);
+    // Basic gets valid base64 of invalid:invalid, so a rejection is about the credentials, not the format.
+    expect(basic.variants[1].header[0].value).to.equal('Basic aW52YWxpZDppbnZhbGlk');
+    expect(basic.passed).to.include.members(names);
+    expect(_.map(key.variants, 'url')).to.eql(['https://api.example.com/keyed?limit=5',
+      'https://api.example.com/keyed?k=invalid&limit=5']);
+    // Skipped when the request doesn't send them; nothing runs when it failed.
+    expect(run(keyed, { code: 200, variantCodes: [] }).skipped).to.eql(names);
+    expect(run(me, { code: 401 }).variants).to.eql([]);
+  });
+
+  it('should point the credential checks at other credentials', function () {
+    const { withCredentials } = require('../../libV2/CollectionGeneration/contractTests.js'),
+      changed = withCredentials(me.split('\n'), [{ in: 'header', name: 'X-Api-Key' }]).join('\n');
+
+    expect(changed).to.include('"remove", [{"in":"header","name":"X-Api-Key"}]);')
+      .and.include('"replace", [{"in":"header","name":"X-Api-Key"}]);');
+    expect(changed).to.not.include('"name":"Authorization"');
+  });
 });

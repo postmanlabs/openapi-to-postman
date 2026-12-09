@@ -2954,11 +2954,12 @@ module.exports = {
       request.headers = _.concat(request.headers, acceptHeader);
     }
 
-    // When opted in, attach a contract-test event (status-code, response-schema, response-header and
-    // missing-key checks) to the generated item. The helpers are injected to keep contractTests.js free of a
+    // When opted in, attach a contract-test event (status-code, response-schema, response-header, missing-key
+    // and credential checks) to the generated item. The helpers are injected to keep contractTests.js free of a
     // circular require.
     const contractTestEvent = context.computedOptions.generateContractTests ?
-      buildContractTestEvent(context, operationItem, method, { resolveSchema, resolvePathItemParams, request }) : [];
+      buildContractTestEvent(context, operationItem, method, { resolveSchema, resolvePathItemParams, request,
+        auth: request.auth || generateAuthForCollectionFromOpenAPI(context.openapi, context.openapi.security) }) : [];
 
     return {
       request: Object.assign({
