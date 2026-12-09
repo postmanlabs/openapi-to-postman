@@ -189,8 +189,5 @@ module.exports = {
   },
 
   expectGone: ['', 'pm.test("Request | Deleted resource is gone (404)", function () {',
-    `  pm.expect(pm.response.code, ${RECEIVED}).to.equal(404);`, '});'],
-
-  expectNoTokenRejected: ['pm.test("Rejects requests without a token (401/403)", function () {',
-    `  pm.expect(pm.response.code, ${RECEIVED}).to.be.oneOf([401, 403]);`, '});']
+    `  pm.expect(pm.response.code, ${RECEIVED}).to.equal(404);`, '});']
 };

@@ -9,7 +9,7 @@ const _ = require('lodash'),
   { listOperations } = require('./operations'),
   { link } = require('./links'),
   { buildFlows, dropUnorderedConsumers } = require('./order'),
-  { buildCollection } = require('./collection'),
+  { buildCollection, credentialValues } = require('./collection'),
 
   // Headers that carry credentials; the no-token checks leave them out.
   CREDENTIAL_HEADER = /^(authorization|proxy-authorization|cookie)$|token|key|secret|session|auth/i,
@@ -43,8 +43,9 @@ const _ = require('lodash'),
    *   auth) are left out of the no-token checks and replace the spec's own auth
    * @returns {Object} { result, output: [{ type: 'collection', data }], summary }, or { result: false, reason }
    *   when the input is not a convertV2WithTypes result made with `generateContractTests: true`, or `headers`
-   *   or `exclude` is invalid. summary: { excluded, links, inputs, errors }: `inputs` are the values no
-   *   response returns, `errors` what keeps the collection from running as generated
+   *   or `exclude` is invalid. summary: { excluded, links, inputs, credentials, errors }: `inputs` are the values
+   *   no response returns, `credentials` the values the requests' auth needs (see credentialValues), `errors` what
+   *   keeps the collection from running as generated
    */
   build = (conversion, options = {}) => {
     const converted = _.get(conversion, 'output[0].data');
@@ -99,6 +100,7 @@ const _ = require('lodash'),
         excluded: _.map(excluded, 'key').sort(),
         links: produced,
         inputs: inputs.map((input) => { return _.pick(input, ['variable', 'consumers']); }),
+        credentials: credentialValues(collection),
         errors
       }
     };

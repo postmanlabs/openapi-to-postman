@@ -1,10 +1,10 @@
 // Builds the contract-test requests from the converter's output: one numbered list in run order,
-// wired with the links, then no-token checks and a children-first teardown. Each request keeps the converter's
-// contract test script (status, body, headers and missing-key checks).
+// wired with the links, then a children-first teardown. Each request keeps the converter's contract test script
+// (status, body, header, missing-key and credential checks).
 const _ = require('lodash'),
   { hash, flattenItems, requestKey, itemKey, toLodashPath } = require('./utils'),
   scripts = require('./scripts'),
-  { CONTRACT_TEST_MARKER, missingKeyCheck } = require('../CollectionGeneration/contractTests'),
+  { CONTRACT_TEST_MARKER, missingKeyCheck, withCredentials } = require('../CollectionGeneration/contractTests'),
 
   // The marker line and the two comment lines after it.
   CONTRACT_TEST_HEADER_LINES = 3,
@@ -195,8 +195,6 @@ const _ = require('lodash'),
         return _.map(link.consumers, (consumer) => { return Object.assign({ link }, consumer); });
       }), 'operation'),
       inputs = new Set(_.map(_.filter(links, { producer: null }), 'variable')),
-      // Alphabetical, like the flows, so the negative checks don't depend on spec order either.
-      sortedOperations = operations.slice().sort((a, b) => { return a.key.localeCompare(b.key); }),
       unapplied = [],
       requests = [];
 
@@ -208,13 +206,14 @@ const _ = require('lodash'),
       savePath = (link) => { return toLodashPath(link.producer.value.replace(/^\$response\.body#/, '')); },
 
       headerNames = headers.map((header) => { return header.name.toLowerCase(); }),
-      credentialNames = _.filter(headers, 'credential').map((header) => { return header.name.toLowerCase(); }),
+      callerCredentials = _.filter(headers, 'credential').map((header) => { return { in: 'header', name: header.name }; }),
 
-      // The auth the request actually sends: its own, else the collection's, or a credential header.
-      isSecured = (op) => {
-        const auth = _.get(itemOf(op), 'request.auth') || collection.auth;
+      // The converter's contract test script. Credential headers the caller sends replace the spec's auth, so the
+      // credential checks are pointed at them.
+      contractChecks = (item, op) => {
+        const exec = withoutCallerHeaderChecks(testExec(item), op, headerNames);
 
-        return Boolean(auth && auth.type !== 'noauth') || credentialNames.length > 0;
+        return callerCredentials.length ? withCredentials(exec, callerCredentials) : exec;
       },
 
       // A copy of the operation's request wired to the variables `variableFor` picks (null leaves a
@@ -273,29 +272,14 @@ const _ = require('lodash'),
           .map(({ link }) => { return link.variable; });
 
         add(prepared, stepId, `${op.method} ${op.path}${expect404 ? ' (expect 404)' : ''}`,
-          withoutCallerHeaderChecks(testExec(prepared.item), op, headerNames).concat(
+          contractChecks(prepared.item, op).concat(
             expect404 ? scripts.expectGone : scripts.expectSuccess,
             scripts.save(expect404 ? [] : savesFor(op)),
             op.role === 'delete' ? scripts.markDeleted(deletedIds) : []
           ));
-      },
-
-      // While the resources still exist, with the real ids, so a rejection can only be about the token.
-      noTokenCheck = (op) => {
-        const prepared = prepare(op, (link) => { return link.variable; });
-
-        if (!prepared) { return; }
-
-        prepared.item.request.auth = { type: 'noauth' };
-        prepared.item.request.header = _.reject(prepared.item.request.header, (entry) => {
-          return credentialNames.includes(entry.key.toLowerCase());
-        });
-        add(prepared, `${op.operationId}:no-auth`, `${op.method} ${op.path} without a token`,
-          scripts.expectNoTokenRejected);
       };
 
     _.flatten(_.values(_.omit(flows, 'teardown'))).forEach(flowStep);
-    sortedOperations.filter((op) => { return op.method === 'GET' && isSecured(op); }).forEach(noTokenCheck);
     _.forEach(flows.teardown, flowStep);
 
     return { requests, unapplied: _.uniqWith(unapplied, _.isEqual) };
@@ -328,4 +312,37 @@ const _ = require('lodash'),
     return { collection: Object.assign({}, source, { info, event, item: requests }), unapplied };
   };
 
-module.exports = { buildCollection };
+  /**
+   * The values the requests' auth needs, one entry per auth (its type and where it's sent): its `{{placeholders}}`
+   * and how many requests send it. OAuth 2 is left out: the converter gives it no token to fill in.
+   *
+   * @param {Object} collection - the built collection
+   * @returns {Object[]} { auth, in: header|query, name, variables, requests }
+   */
+  credentialValues = (collection) => {
+    const entries = {};
+
+    flattenItems(collection.item).forEach((item) => {
+      const auth = item.request.auth || collection.auth,
+        type = _.get(auth, 'type'),
+        options = _.get(auth, type, []),
+        option = (key) => { return _.get(_.find(options, { key }), 'value'); };
+
+      if (!type || type === 'noauth' || type === 'oauth2') { return; }
+
+      const sentAs = type === 'apikey' ? { in: option('in') === 'query' ? 'query' : 'header', name: option('key') } :
+          { in: 'header', name: 'Authorization' },
+        id = JSON.stringify([type, sentAs]),
+        variables = _.uniq(_.flatMap(options, ({ value }) => {
+          return (String(value).match(/\{\{[^{}]+\}\}/g) || []).map((placeholder) => { return placeholder.slice(2, -2); });
+        }));
+
+      if (!variables.length) { return; }
+      entries[id] = entries[id] || Object.assign({ auth: type }, sentAs, { variables, requests: 0 });
+      entries[id].requests += 1;
+    });
+
+    return _.values(entries);
+  };
+
+module.exports = { buildCollection, credentialValues };

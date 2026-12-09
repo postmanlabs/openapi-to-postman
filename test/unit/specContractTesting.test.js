@@ -62,15 +62,13 @@ describe('buildContractTestCollection', function () {
     expect(_.pick(result.summary, ['inputs', 'errors', 'excluded'])).to.eql({ inputs: [], errors: [], excluded: [] });
   });
 
-  it('orders requests, then no-token checks and a children-first teardown', async function () {
+  it('orders requests, then a children-first teardown', async function () {
     const result = await generate(PETSTORE);
 
     expect(_.map(requests(result), 'name')).to.eql([
       '1. POST /owners', '2. GET /owners/{ownerId}',
       '3. POST /pets', '4. GET /pets', '5. GET /pets/{petId}', '6. PUT /pets/{petId}',
-      '7. GET /owners/{ownerId} without a token', '8. GET /pets without a token',
-      '9. GET /pets/{petId} without a token',
-      '10. DELETE /pets/{petId}', '11. GET /pets/{petId} (expect 404)'
+      '7. DELETE /pets/{petId}', '8. GET /pets/{petId} (expect 404)'
     ]);
   });
 
@@ -78,8 +76,7 @@ describe('buildContractTestCollection', function () {
     const result = await generate(PETSTORE),
       createPet = request(result, '3. POST /pets'),
       getPet = request(result, '5. GET /pets/{petId}'),
-      gone = request(result, '11. GET /pets/{petId} (expect 404)'),
-      noToken = request(result, '9. GET /pets/{petId} without a token');
+      gone = request(result, '8. GET /pets/{petId} (expect 404)');
 
     expect(JSON.parse(createPet.request.body.raw).ownerId).to.equal('{{ownerId}}');
     // The marker block replaces the converter's own header, so it isn't repeated.
@@ -91,8 +88,9 @@ describe('buildContractTestCollection', function () {
       .and.include('pm.execution.skipRequest()');
     expect(_.find(gone.request.url.variable, { key: 'petId' }).value).to.equal('{{deleted_petId}}');
     expect(exec(gone, 'test')).to.include('.to.equal(404)').and.not.include('Succeeds (2xx)');
-    expect(noToken.request.auth).to.eql({ type: 'noauth' });
-    expect(_.find(noToken.request.url.variable, { key: 'petId' }).value).to.equal('{{petId}}');
+    // The converter's credential checks come with the request, on the spec's bearer token.
+    expect(exec(getPet, 'test')).to.include('checkCredentials("Request | Should reject without credentials", ' +
+      '"remove", [{"in":"header","name":"Authorization"}]);');
   });
 
   it('never fills a value from a request that needs it, directly or through the values it needs', async function () {
@@ -284,14 +282,12 @@ describe('buildContractTestCollection', function () {
   });
 
   it('handles Swagger 2.0 specs', async function () {
-    const result = await generate(SWAGGER2),
-      noToken = request(result, '3. GET /stores/{storeId} without a token');
+    const result = await generate(SWAGGER2);
 
     expect(link(result, 'storeId').producer).to.eql({ operation: 'POST /stores', value: '$response.body#/id' });
-    expect(_.find(noToken.request.url.variable, { key: 'storeId' }).value).to.equal('{{storeId}}');
   });
 
-  it('sends headers on every request and leaves credentials out of the no-token checks', async function () {
+  it('sends headers on every request and points the credential checks at the credential headers', async function () {
     const headers = [{ name: 'Authorization', value: 'Bearer {{token}}' }, { name: 'X-Tenant-Id', value: 't1' },
         { name: 'X-Api-Key' }],
       result = await generate(PETSTORE, { headers }),
@@ -300,17 +296,23 @@ describe('buildContractTestCollection', function () {
       };
 
     expect(result.output[0].data.auth).to.be.undefined;
+    // The credential headers replace the spec's auth, so it needs no values.
+    expect(result.summary.credentials).to.eql([]);
     expect(sent('5. GET /pets/{petId}'))
       .to.include.members(['Authorization: Bearer {{token}}', 'X-Tenant-Id: t1', 'X-Api-Key: {{xApiKey}}']);
-    expect(sent('9. GET /pets/{petId} without a token')).to.include('X-Tenant-Id: t1')
-      .and.not.include.members(['Authorization: Bearer {{token}}', 'X-Api-Key: {{xApiKey}}']);
+    expect(exec(request(result, '5. GET /pets/{petId}'), 'test')).to.include('checkCredentials(' +
+      '"Request | Should reject without credentials", "remove", ' +
+      '[{"in":"header","name":"Authorization"},{"in":"header","name":"X-Api-Key"}]);');
   });
 
   it('keeps the spec\'s auth when only non-credential headers are given', async function () {
     const result = await generate(PETSTORE, { headers: [{ name: 'X-Tenant-Id', value: 't1' }] });
 
     expect(result.output[0].data.auth).to.include({ type: 'bearer' });
-    expect(_.map(requests(result), 'name')).to.include('9. GET /pets/{petId} without a token');
+    expect(result.summary.credentials).to.eql([{ auth: 'bearer', in: 'header', name: 'Authorization',
+      variables: ['bearerToken'], requests: 8 }]);
+    expect(exec(request(result, '5. GET /pets/{petId}'), 'test')).to.include('"remove", ' +
+      '[{"in":"header","name":"Authorization"}]);');
     expect(await generate(PETSTORE, { headers: [{ value: 'x' }] })).to.include({ result: false });
   });
 
@@ -331,7 +333,7 @@ describe('buildContractTestCollection', function () {
     const result = await generate(PETSTORE, { exclude: ['GET /pets', 'put /pets/*'] });
 
     expect(result.summary.excluded).to.eql(['GET /pets', 'PUT /pets/{petId}']);
-    expect(labels(result)).to.not.include.members(['GET /pets', 'PUT /pets/{petId}', 'GET /pets without a token']);
+    expect(labels(result)).to.not.include.members(['GET /pets', 'PUT /pets/{petId}']);
     expect(result.summary.errors).to.be.empty;
   });
 
@@ -527,12 +529,6 @@ describe('buildContractTestCollection invariants', function () {
         (item.request.url.variable || []).forEach((v) => {
           if (!(/^\{\{\w+\}\}$/).test(v.value)) { problems.push(`${item.name}: path id ${v.key} is not linked`); }
         });
-        if (item.name.endsWith('without a token') && _.get(item, 'request.auth.type') !== 'noauth') {
-          problems.push(`${item.name}: sends auth`);
-        }
-        if (item.name.endsWith('without a token') && deletes.length) {
-          problems.push(`${item.name}: runs after a teardown delete`);
-        }
         if (item.name.endsWith('(expect 404)') && !_.some(deletes, { path: pathOf(item) })) {
           problems.push(`${item.name}: no earlier delete of the same resource`);
         }
