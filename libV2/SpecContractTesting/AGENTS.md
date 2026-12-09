@@ -134,30 +134,22 @@ It's used internally. Spec order is never used anywhere.
 
 Requests are emitted in three phases, numbered `1.`, `2.`, ... only once included (no gaps):
 
-1. **Requests**, every resource in order. Each step asserts `Request | Succeeds (2xx)`, saves the values later
-   steps need, and runs its missing-key checks (below).
+1. **Requests**, every resource in order. Each step keeps the converter's contract test script (below), asserts
+   `Request | Succeeds (2xx)` and saves the values later steps need.
 2. **No-token checks**, for every `GET` whose effective auth isn't `noauth` (or every `GET` when credential
    headers are given), sorted by key: sent with `noauth`, without credential headers and with the real linked
    ids, expecting 401 or 403. They run while the resources still exist, so a
    rejection can only be about the token.
 3. **Teardown**: deletes, each followed by a read expecting 404 (`deleted_<variable>`).
 
-**Missing-key checks** (`scripts.rejectMissingKeys`), in the test script of every request step except deletes and
-404 checks: once the request succeeded, it's sent again with `pm.sendRequest` once per required key, with that key
-left out. The script has one `checkMissingKey("<test name>", <key>)` line per key, so every test name is in it:
-`Request | Should reject without query param - containerId` (or `header param - x-socket-id`,
-`body param - owner.accountId`). Each copy is `pm.request` as it was sent, so it has the same resolved values,
-auth (headers or query) and caller headers, without `Content-Length`, `Host` and `Postman-Token`, which the
-runtime computed for the original. It passes on a 4xx other than 401/403 (an auth rejection says nothing about
-the key). A check is skipped when the request itself failed, or no longer sends the key (e.g. the user removed it). A
-create that wrongly succeeds isn't cleaned up. Deletes get no checks: a wrongly accepted one would remove the
-resource before the rest of the run.
-
-Required keys (`requiredKeys`): query parameters; header parameters, except headers the caller sends with
-`headers`; body fields from the schema's `required` lists, top level and in nested objects, not inside arrays.
-Path parameters can't be left out of a URL, so they get none. A key is listed only when the generated request
-sends it (`sendsKey`, after wiring); a nested field only where the example has its parent. Form bodies: top-level
-fields only.
+**The converter's contract test script** (`libV2/CollectionGeneration/contractTests.js`, #977) comes with every
+request step: the status is declared (a code, else its range such as `2XX`, else `default`), the body matches its
+schema, each declared response header matches the spec, and the missing-key checks. Once the request succeeded,
+it's sent again with `pm.sendRequest` once per required query, header and body key it sends, with that key left
+out, expecting a 4xx other than 401/403: `Request | Should reject without query param - containerId`. Deletes get
+none, and on a 404 step they don't run (not a 2xx). This module only drops the check for a header the caller sends
+with `headers` (`withoutCallerHeaderChecks`, using `missingKeyCheck` from `contractTests.js`), since that header is
+always sent.
 
 **A request is left out only when excluded, or when a linked value has no place in it** (e.g. an XML body),
 which is reported in `errors`. Every path parameter is linked or an input, so no request is sent with a
@@ -180,10 +172,9 @@ them.
 | `markDeleted` | test | On 2xx, keeps the ids as `deleted_<variable>` and clears the originals |
 | `expectGone` | test | `Request | Deleted resource is gone (404)` |
 | `expectNoTokenRejected` | test | 401 or 403 |
-| `rejectMissingKeys` | test | The missing-key checks: `Request \| Should reject without <in> param - <name or body path>` |
 
-The converter's own contract test script (status declared, body matches schema) is kept on every request and teardown
-step; the no-token checks don't have it.
+The converter's contract test script is kept on every request and teardown step; the no-token checks don't
+have it.
 
 **Request values:** the converter fills requests from the spec's examples, falling back to values generated
 from the schema (strings become `"string"`, numbers are random). This module only replaces linked values with

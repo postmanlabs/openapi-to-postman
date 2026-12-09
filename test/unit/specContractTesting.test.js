@@ -179,7 +179,7 @@ describe('buildContractTestCollection', function () {
         byLabel = (label) => { return requests(result)[labels(result).indexOf(label)]; },
         // Each check is a `checkMissingKey("<test name>", <key>);` line.
         keysOf = (label) => {
-          return (exec(byLabel(label), 'test').match(/^ {2}checkMissingKey\(.*\);$/gm) || []).map((line) => {
+          return (exec(byLabel(label), 'test').match(/^ {4}checkMissingKey\(.*\);$/gm) || []).map((line) => {
             return JSON.parse(`[${line.trim().slice('checkMissingKey('.length, -2)}]`);
           });
         };
@@ -202,71 +202,6 @@ describe('buildContractTestCollection', function () {
       expect(keysOf('GET /things/{thingId}')).to.eql([]);
       expect(labels(result).filter((label) => { return (/ without (query|header|body) /).test(label); })).to.eql([]);
     });
-
-  it('sends a request again without each key once it succeeded, and fails on a 2xx or 401/403', function () {
-    const sdk = require('postman-collection'),
-      keys = [
-        { in: 'query', name: 'containerId' }, { in: 'header', name: 'x-socket-id' }, { in: 'body', path: ['name'] },
-        { in: 'body', path: ['owner', 'accountId'] }, { in: 'body', path: ['vet', 'vetId'] }
-      ],
-      // The request as the runtime sent it: resolved, with auth and the headers it computed.
-      sent = () => {
-        return new sdk.Request({ method: 'POST', url: 'https://api.example.com/things/t-1?containerId=ws-1&limit=5',
-          header: [{ key: 'Authorization', value: 'Bearer tok' }, { key: 'x-socket-id', value: 's-1' },
-            { key: 'Content-Length', value: '42' }, { key: 'Host', value: 'api.example.com' },
-            { key: 'Postman-Token', value: 'abc' }],
-          body: { mode: 'raw', raw: JSON.stringify({ name: 'Rex', owner: { accountId: 'a-1' } }) } });
-      },
-      run = (mainCode, codes) => {
-        const outcome = { variants: [], passed: [], failed: {}, skipped: [] },
-          test = (name, fn) => {
-            try { fn(); outcome.passed.push(name); }
-            catch (error) { outcome.failed[name] = error.message; }
-          };
-
-        test.skip = (name) => { outcome.skipped.push(name); };
-        // eslint-disable-next-line no-new-func
-        new Function('pm', 'require', scripts.rejectMissingKeys(keys).join('\n'))({
-          request: sent(), response: { code: mainCode }, test, expect,
-          sendRequest: (variant, callback) => {
-            const code = codes[outcome.variants.length];
-
-            outcome.variants.push(variant);
-            callback(null, { code, status: String(code), text: () => { return '{}'; } });
-          }
-        }, require);
-
-        return outcome;
-      },
-      names = ['Request | Should reject without query param - containerId',
-        'Request | Should reject without header param - x-socket-id',
-        'Request | Should reject without body param - name',
-        'Request | Should reject without body param - owner.accountId',
-        'Request | Should reject without body param - vet.vetId'],
-      ok = run(201, [400, 422, 401, 201]);
-
-    // One copy per key the request sends, each with only that key left out, without the computed headers.
-    expect(ok.variants.map((variant) => {
-      return [variant.method, variant.url, _.map(variant.header, 'key'), JSON.parse(variant.body.raw)];
-    })).to.eql([
-      ['POST', 'https://api.example.com/things/t-1?limit=5', ['Authorization', 'x-socket-id'],
-        { name: 'Rex', owner: { accountId: 'a-1' } }],
-      ['POST', 'https://api.example.com/things/t-1?containerId=ws-1&limit=5', ['Authorization'],
-        { name: 'Rex', owner: { accountId: 'a-1' } }],
-      ['POST', 'https://api.example.com/things/t-1?containerId=ws-1&limit=5', ['Authorization', 'x-socket-id'],
-        { owner: { accountId: 'a-1' } }],
-      ['POST', 'https://api.example.com/things/t-1?containerId=ws-1&limit=5', ['Authorization', 'x-socket-id'],
-        { name: 'Rex', owner: {} }]
-    ]);
-    expect(ok.passed).to.eql(names.slice(0, 2));
-    expect(ok.failed[names[2]]).to.match(/^received 401 .*expected 401 to not be one of \[ 401, 403 \]$/);
-    expect(ok.failed[names[3]]).to.match(/^received 201 .*expected 201 to be within 400\.\.499$/);
-    // The request doesn't send `vet`.
-    expect(ok.skipped).to.eql([names[4]]);
-
-    // Nothing is sent when the request itself failed.
-    expect(_.pick(run(500, []), ['variants', 'skipped'])).to.eql({ variants: [], skipped: names });
-  });
 
   it('fills an id field at any depth of a body, in every array item, where the example has it', async function () {
     const json = (schema, example) => { return { content: { 'application/json': { schema, example } } }; },

@@ -3701,7 +3701,8 @@ module.exports = {
     // missing-key checks) to the generated item. The helpers are injected to keep contractTests.js free of a
     // circular require.
     const contractTestEvent = context.computedOptions.generateContractTests ?
-      buildContractTestEvent(context, operationItem, method, { resolveSchema, resolvePathItemParams, request }) : [];
+      buildContractTestEvent(context, operationItem, operationKey,
+        { resolveSchema, resolvePathItemParams, request }) : [];
 
     return {
       request: Object.assign({

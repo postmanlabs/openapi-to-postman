@@ -1,10 +1,10 @@
 // Builds the contract-test requests from the converter's output: one numbered list in run order,
-// wired with the links, then no-token checks and a children-first teardown. Missing-key checks run in the
-// scripts of the requests they leave keys out of.
+// wired with the links, then no-token checks and a children-first teardown. Each request keeps the converter's
+// contract test script (status, body, headers and missing-key checks).
 const _ = require('lodash'),
   { hash, flattenItems, requestKey, itemKey, toLodashPath } = require('./utils'),
   scripts = require('./scripts'),
-  { CONTRACT_TEST_MARKER } = require('../CollectionGeneration/contractTests'),
+  { CONTRACT_TEST_MARKER, missingKeyCheck } = require('../CollectionGeneration/contractTests'),
 
   // The marker line and the two comment lines after it.
   CONTRACT_TEST_HEADER_LINES = 3,
@@ -139,68 +139,12 @@ const _ = require('lodash'),
     return true;
   },
 
-  /**
-   * Keys the spec marks as required, for the missing-key checks: query and header parameters (except headers
-   * the caller sends), and body fields, top level and in nested objects (not inside arrays). Path parameters
-   * can't be left out of a URL, so they aren't included.
-   *
-   * @param {Object} op - operation
-   * @param {String[]} sentHeaders - lower-case names of the headers the caller sends
-   * @returns {Object[]} keys: { in: query|header, name } or { in: 'body', path }
-   */
-  requiredKeys = (op, sentHeaders) => {
-    const bodyFields = (schema, pointer = '', depth = 0) => {
-      if (!schema || depth > 4 || schema.type === 'array' || schema.items) { return []; }
-
-      return _.map(schema.required, (name) => { return `${pointer}/${name}`; })
-        .concat(_.flatMap(schema.properties, (child, name) => {
-          return child && (child.type === 'object' || child.properties) ?
-            bodyFields(child, `${pointer}/${name}`, depth + 1) : [];
-        }));
-    };
-
-    return op.params.filter((param) => {
-      return param.required && (param.in === 'query' ||
-        (param.in === 'header' && !sentHeaders.includes(param.name.toLowerCase())));
-    }).map((param) => { return { in: param.in, name: param.name }; })
-      .concat(_.uniq(bodyFields(op.requestBodySchema)).map((path) => { return { in: 'body', path }; }));
-  },
-
-  /**
-   * Whether a request sends a key, so leaving it out would change something. A nested body field counts only
-   * where the example has its parent.
-   *
-   * @param {Object} request - request, after wiring
-   * @param {Object} key - from requiredKeys
-   * @returns {Boolean} whether it's sent
-   */
-  sendsKey = (request, key) => {
-    const sent = (entries, name, ignoreCase) => {
-      return _.some(entries, (entry) => {
-        return !entry.disabled && (ignoreCase ? entry.key.toLowerCase() === name.toLowerCase() : entry.key === name);
-      });
-    };
-
-    if (key.in === 'query') { return sent(_.get(request, 'url.query'), key.name); }
-    if (key.in === 'header') { return sent(request.header, key.name, true); }
-
-    const mode = _.get(request, 'body.mode'),
-      parts = pathParts(key.path);
-
-    if (mode === 'urlencoded' || mode === 'formdata') { return parts.length === 1 && sent(request.body[mode], parts[0]); }
-    if (mode !== 'raw' || typeof request.body.raw !== 'string') { return false; }
-
-    const body = parseBody(request.body.raw),
-      parent = parts.length > 1 ? _.get(body, parts.slice(0, -1)) : body;
-
-    return _.isPlainObject(parent) && _.has(parent, _.last(parts));
-  },
-
-  // The keys a request sends, as the script that leaves them out reads them.
-  missingKeys = (request, keys) => {
-    return keys.filter((key) => { return sendsKey(request, key); }).map((key) => {
-      return key.in === 'body' ? { in: 'body', path: pathParts(key.path) } : _.clone(key);
-    });
+  // The converter leaves each required header out once. A header the caller sends (e.g. an API key) is always
+  // sent, so its check is dropped.
+  withoutCallerHeaderChecks = (exec, op, headerNames) => {
+    return _.difference(exec, _.filter(op.params, (param) => {
+      return param.in === 'header' && headerNames.includes(param.name.toLowerCase());
+    }).map((param) => { return missingKeyCheck({ in: 'header', name: param.name }); }));
   },
 
   // Optional query and header parameters are not sent; wiring a link re-enables one. Headers the
@@ -328,14 +272,11 @@ const _ = require('lodash'),
         const deletedIds = usesOf(op).filter(({ param }) => { return isIdParam(op, param); })
           .map(({ link }) => { return link.variable; });
 
-        // Not for deletes, which would remove the resource before the rest of the run if wrongly accepted.
-        add(prepared, stepId, `${op.method} ${op.path}${expect404 ? ' (expect 404)' : ''}`, testExec(prepared.item)
-          .concat(
+        add(prepared, stepId, `${op.method} ${op.path}${expect404 ? ' (expect 404)' : ''}`,
+          withoutCallerHeaderChecks(testExec(prepared.item), op, headerNames).concat(
             expect404 ? scripts.expectGone : scripts.expectSuccess,
             scripts.save(expect404 ? [] : savesFor(op)),
-            op.role === 'delete' ? scripts.markDeleted(deletedIds) : [],
-            expect404 || op.method === 'DELETE' ? [] :
-              scripts.rejectMissingKeys(missingKeys(prepared.item.request, requiredKeys(op, headerNames)))
+            op.role === 'delete' ? scripts.markDeleted(deletedIds) : []
           ));
       },
 
