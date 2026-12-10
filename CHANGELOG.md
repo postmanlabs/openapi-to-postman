@@ -5,6 +5,7 @@
 ### Fixed
 
 -   Fixed an issue where OpenAPI 3.2 Example Objects that use `dataValue` or `serializedValue` instead of `value` produced the whole Example Object as the request body, response body or parameter value in v2 collections.
+-   Fixed an issue where bundling a multi-file OpenAPI 3.2 spec put a Media Type Object referenced under `content/<media-type>` in `components.responses` instead of `components.mediaTypes`, which left a broken `$ref` and a "not found" example body in generated collections.
 
 ## [v6.4.6] - 2026-12-02
 
