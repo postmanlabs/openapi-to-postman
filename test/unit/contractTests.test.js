@@ -322,7 +322,7 @@ describe('generateContractTests — status ranges, response headers, missing key
       }
     },
     // The parts of `pm` the generated script uses.
-    run = (exec, { code, headers = {}, body = {}, variantCodes = [], authorization = 'Bearer tok',
+    run = (exec, { code, headers = {}, body = {}, variantCodes = [], authorization = 'Bearer tok', deferred,
       url = 'https://api.example.com/pets?containerId=ws-1&limit=5' }) => {
       const outcome = { passed: [], failed: {}, skipped: [], variants: [] },
         test = (name, fn) => {
@@ -338,7 +338,7 @@ describe('generateContractTests — status ranges, response headers, missing key
 
       test.skip = (name) => { outcome.skipped.push(name); };
       // eslint-disable-next-line no-new-func
-      new Function('pm', 'require', exec)({
+      new Function('pm', 'require', 'setTimeout', exec)({
         test,
         expect,
         request: sent,
@@ -350,9 +350,11 @@ describe('generateContractTests — status ranges, response headers, missing key
           const variantCode = variantCodes[outcome.variants.length];
 
           outcome.variants.push(variant);
-          callback(null, { code: variantCode, status: String(variantCode), text: () => { return '{}'; } });
+          (deferred || _.attempt)(() => {
+            callback(null, { code: variantCode, status: String(variantCode), text: () => { return '{}'; } });
+          });
         }
-      }, require);
+      }, require, (send) => { send(); });
 
       return outcome;
     },
@@ -500,5 +502,18 @@ describe('generateContractTests — status ranges, response headers, missing key
     expect(changed).to.include('"remove", [{"in":"header","name":"X-Api-Key"}]);')
       .and.include('"replace", [{"in":"header","name":"X-Api-Key"}]);');
     expect(changed).to.not.include('"name":"Authorization"');
+  });
+
+  it('should send the copies one at a time, each after the previous response', function () {
+    const responses = [],
+      outcome = run(me, { code: 200, variantCodes: [401, 401], deferred: (respond) => { responses.push(respond); } });
+
+    // The second copy waits for the first response.
+    expect(outcome.variants).to.have.lengthOf(1);
+    responses.shift()();
+    expect(outcome.variants).to.have.lengthOf(2);
+    responses.shift()();
+    expect(outcome.passed).to.include.members(['Request | Should reject without credentials',
+      'Request | Should reject invalid credentials']);
   });
 });
