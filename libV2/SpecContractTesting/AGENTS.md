@@ -150,7 +150,7 @@ request step. All checks are generated there:
 | `Request \| Should reject without credentials` | Once the request succeeded: sent again without its credentials, it gets 401/403 |
 | `Request \| Should reject invalid credentials` | Once the request succeeded: sent again with invalid ones (`Bearer invalid`, basic `invalid:invalid`, `invalid`), it gets 401/403 |
 
-The re-sends copy `pm.request` as it was sent, without `Content-Length`, `Host` and `Postman-Token`. They're
+The re-sends copy `pm.request` as it was sent, without `Content-Length`, `Host` and `Postman-Token`, and go one at a time, each after the previous response, once the rest of the script has run, so each response is reported next to its request. They're
 skipped when the request no longer sends what they change, and don't run on a 404 step (not a 2xx). Deletes get
 none; operations the spec marks public (`security: []`) get no credential checks. Nothing is cleaned up when a
 write is wrongly accepted. This module adjusts two things for `headers` the caller sends: a required header's
