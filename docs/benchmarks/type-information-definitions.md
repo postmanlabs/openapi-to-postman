@@ -92,11 +92,81 @@ The minified per-body result is approximately **5.76 times** the shared projecte
 reference. That is expected: the public format deliberately scopes each registry to a single request
 or response body, so definitions are not shared across response codes or operations.
 
-### Runtime and conversion issues
+### Runtime and memory
 
-The optimized direct-generation capture completed in approximately 3.7 seconds, compared with 3.9
-seconds for the baseline capture in this environment. These are single-run diagnostics, not a
-statistically significant runtime benchmark or a performance guarantee.
+A separate performance benchmark compared the baseline revision with the optimized implementation
+using **2 warmups and 12 measured runs per API**, alternating baseline and optimized order. Every
+conversion ran in a fresh Node.js 22.22.2 process with identical input and options. The runner used a
+12-core macOS host with 24 GB RAM; it was under heavy background load, so timing variability is part
+of the result, not something to hide.
+
+The performance runner is `scripts/benchmarkTypeGenerationPerformance.js`. It measures elapsed time
+with `process.hrtime.bigint()` and samples RSS and `heapUsed` every 2 ms, including after the full
+type-payload serialization used for size measurement. **Conversion-only time** is the public API
+callback time. **Including serialization** adds `JSON.stringify(result.extractedTypes)`; this is the
+more complete end-to-end measure for a consumer that needs a JSON payload. Node module loading and
+input JSON parsing happen before the timed section. The memory figures cover the complete worker
+conversion, including serialization and its peak allocations.
+
+#### Direct generation: `convertV2WithTypes`
+
+| Metric, mean of 12 runs | Before | After | Change |
+| --- | ---: | ---: | ---: |
+| Conversion-only time | 5,423.17 ms | 5,686.36 ms | **+4.85%** |
+| Time including type-payload serialization | 5,780.61 ms | 5,705.96 ms | **−1.29%** |
+| Peak RSS | 859.4 MB | 421.2 MB | **−50.99%** |
+| Peak `heapUsed` | 519.6 MB | 323.7 MB | **−37.71%** |
+
+| Timing distribution | Before median | After median | Before p95 | After p95 |
+| --- | ---: | ---: | ---: | ---: |
+| Conversion-only time | 5,528.95 ms | 5,112.10 ms | 7,519.91 ms | 9,866.00 ms |
+| Including serialization | 5,820.51 ms | 5,130.61 ms | 8,107.75 ms | 9,889.10 ms |
+
+#### Specification-to-collection sync: `syncCollection`
+
+| Metric, mean of 12 runs | Before | After | Change |
+| --- | ---: | ---: | ---: |
+| Conversion-only time | 11,672.22 ms | 11,042.28 ms | **−5.40%** |
+| Time including type-payload serialization | 12,124.62 ms | 11,073.09 ms | **−8.67%** |
+| Peak RSS | 1,748.1 MB | 1,658.1 MB | **−5.15%** |
+| Peak `heapUsed` | 1,573.3 MB | 1,297.9 MB | **−17.51%** |
+
+| Timing distribution | Before median | After median | Before p95 | After p95 |
+| --- | ---: | ---: | ---: | ---: |
+| Conversion-only time | 10,774.97 ms | 11,198.87 ms | 16,851.08 ms | 12,460.91 ms |
+| Including serialization | 11,113.13 ms | 11,283.56 ms | 17,853.67 ms | 12,480.82 ms |
+
+**Conclusion:** there is no demonstrated timing regression in this run, but the evidence does not
+support claiming a latency improvement either. The mean direct conversion-only time was 4.85% higher,
+while its median was lower and its end-to-end mean was 1.29% lower. Sync means were lower in this
+run. Under the observed background load, timing differences are not robust enough to generalize.
+
+Memory does not increase in these measurements: mean peak RSS is approximately **51% lower for
+direct generation and 5% lower for sync**, and mean peak `heapUsed` is approximately **38% lower
+for direct generation and 18% lower for sync**. The especially large direct-generation reduction
+includes avoiding serialization of a 71.41 MB pretty-printed payload as a single large JSON string;
+the smaller payload also reduces retained type-data allocations.
+
+For transparency, the approximate 95% confidence intervals of the difference between the optimized
+and baseline means (using the Student t multiplier for 12 samples) were:
+
+| Difference, optimized minus baseline | 95% interval |
+| --- | ---: |
+| Direct conversion-only time | −2,002.53 ms to +2,528.91 ms |
+| Direct time including serialization | −2,383.50 ms to +2,234.20 ms |
+| Direct peak RSS | −498.7 MB to −377.6 MB |
+| Direct peak `heapUsed` | −286.0 MB to −105.9 MB |
+| Sync conversion-only time | −3,325.03 ms to +2,065.15 ms |
+| Sync time including serialization | −3,890.28 ms to +1,787.23 ms |
+| Sync peak RSS | −670.6 MB to +490.6 MB |
+| Sync peak `heapUsed` | −873.3 MB to +322.5 MB |
+
+All timing intervals span zero. Direct-generation memory intervals do not; sync memory differences
+are directional but not statistically conclusive at this sample size. These intervals are descriptive
+for this environment, not a universal performance guarantee. A quiesced CI host or dedicated machine
+should be used for a lower-variance timing comparison.
+
+### Conversion issues
 
 Direct generation reported the same **10 pre-existing `BODY_TOO_LARGE` conversion issues** before
 and after the change. Those issues concern generated collection example bodies, not the extracted
@@ -230,6 +300,8 @@ This seeded check complements—not replaces—the ordinary generation/sync regr
 
 ## Reproducing the measurements
 
+### Size and schema validation
+
 The diagnostic entry point is `scripts/compareTypeInformationSize.js`. Run it from the checkout
 whose built `dist/index.js` should be measured. The `--mode` argument labels the implementation; it
 does not switch production behavior.
@@ -272,6 +344,27 @@ node scripts/compareTypeInformationSize.js \
 
 This mode fails if the final random states or collection-body hashes differ. Unseeded type-summary
 comparisons print a reminder instead of treating random example differences as a schema regression.
+
+### Time and memory
+
+Run the performance script from either checkout, pointing `--baseline` and `--optimized` to two
+freshly built checkout roots. Use the same script revision on both sides. The worker automatically
+uses the checkout's `dist/index.js`, so no package needs to be installed globally.
+
+```sh
+node scripts/benchmarkTypeGenerationPerformance.js \
+  --baseline=/tmp/openapi-to-postman-baseline \
+  --optimized=. \
+  --input=test/data/quicksight-openapi.json \
+  --control=/tmp/quicksight-control-collection.json \
+  --runs=12 --warmup=2 \
+  --output=/tmp/type-generation-performance.json
+```
+
+The control collection is optional. Omit `--control` to sync against an empty collection, as in the
+runs documented here. `--apis=convertV2WithTypes` limits the run to direct generation; the default
+covers both public APIs. The output file contains every raw sample and the summary statistics. Run
+timing experiments on a quiet machine and avoid concurrently rebuilding either checkout.
 
 ## Scope and interpretation
 
