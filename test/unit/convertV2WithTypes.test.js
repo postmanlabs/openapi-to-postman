@@ -8,6 +8,7 @@
 const expect = require('chai').expect,
   Converter = require('../../dist/index.js'),
   sdk = require('postman-collection'),
+  _ = require('lodash'),
   fs = require('fs'),
   path = require('path'),
   VALID_OPENAPI_PATH = '../data/valid_openapi',
@@ -27,7 +28,41 @@ const expect = require('chai').expect,
   pathItemsWithTagsSpec =
   path.join(__dirname, VALID_OPENAPI31X_PATH, '/yaml/referencedPathItemsWithTags.yaml'),
   ajv = new Ajv({ allErrors: true, strict: false }),
+  dereferenceTypeSchema = (schema, root = schema, seen = new Set()) => {
+    if (Array.isArray(schema)) {
+      return schema.map((item) => { return dereferenceTypeSchema(item, root, seen); });
+    }
+
+    if (!schema || typeof schema !== 'object') {
+      return schema;
+    }
+
+    if (schema.$ref) {
+      if (seen.has(schema.$ref)) {
+        return {};
+      }
+
+      const ref = schema.$ref,
+        pathSegments = ref.slice(2).split('/').map((segment) => {
+          return segment.replace(/~1/g, '/').replace(/~0/g, '~');
+        }),
+        target = pathSegments[0] === 'definitions' ? _.get(root.definitions, pathSegments.slice(1)) : _.get(root, pathSegments),
+        nextSeen = new Set(seen);
+      nextSeen.add(ref);
+
+      return _.assign({}, _.omit(schema, ['$ref', 'definitions']), dereferenceTypeSchema(target, root, nextSeen));
+    }
+
+    return Object.entries(schema).reduce((result, [key, value]) => {
+      if (key !== 'definitions') {
+        result[key] = dereferenceTypeSchema(value, root, seen);
+      }
+      return result;
+    }, {});
+  },
   transformSchema = (schema) => {
+    schema = dereferenceTypeSchema(schema);
+
     const properties = schema.properties,
       rest = Object.keys(schema)
         .filter((key) => { return key !== 'properties'; })
@@ -533,13 +568,30 @@ describe('convertV2WithTypes', function() {
       options = { schemaFaker: true, parametersResolution: 'schema' };
 
     Converter.convertV2WithTypes({ type: 'string', data: openapi }, options, (err, conversionResult) => {
-      expect(err).to.be.null;
-      expect(conversionResult.extractedTypes).to.be.an('object').that.is.not.empty;
+      try {
+        expect(err).to.be.null;
+        expect(conversionResult.extractedTypes).to.be.an('object').that.is.not.empty;
 
-      const extractedTypes = conversionResult.extractedTypes;
-      expect(JSON.parse(JSON.stringify(extractedTypes))).to.deep.equal(
-        JSON.parse(JSON.stringify(expectedExtractedTypes)));
-      done();
+        const normalizeTypes = (types) => {
+          return _.mapValues(types, (element) => {
+            return {
+              request: _.omitBy(_.mapValues(element.request, (value) => {
+                return value === undefined ? value : dereferenceTypeSchema(JSON.parse(value));
+              }), _.isUndefined),
+              response: _.mapValues(element.response, (response) => {
+                return _.omitBy(_.mapValues(response, (value) => {
+                  return value === undefined ? value : dereferenceTypeSchema(JSON.parse(value));
+                }), _.isUndefined);
+              })
+            };
+          });
+        };
+        expect(normalizeTypes(conversionResult.extractedTypes)).to.deep.equal(normalizeTypes(expectedExtractedTypes));
+        done();
+      }
+      catch (error) {
+        done(error);
+      }
     }
     );
   });
@@ -1212,14 +1264,16 @@ describe('convertV2WithTypes', function() {
 
         expect(parsedRequestBody).to.have.property('anyOf');
         expect(parsedRequestBody.anyOf).to.be.an('array').with.length(3);
-        expect(parsedRequestBody.anyOf[0]).to.deep.equal({
+        expect(parsedRequestBody.anyOf[0]).to.deep.equal({ $ref: '#/definitions/User' });
+        expect(parsedRequestBody.anyOf[1]).to.deep.equal({ $ref: '#/definitions/Admin' });
+        expect(parsedRequestBody.definitions.User).to.deep.equal({
           type: 'object',
           properties: {
             id: { type: 'integer' },
             name: { type: 'string' }
           }
         });
-        expect(parsedRequestBody.anyOf[1]).to.deep.equal({
+        expect(parsedRequestBody.definitions.Admin).to.deep.equal({
           type: 'object',
           properties: {
             role: { type: 'string' },
@@ -1239,6 +1293,11 @@ describe('convertV2WithTypes', function() {
 
         expect(parsedResponseBody).to.have.property('allOf');
         expect(parsedResponseBody.allOf).to.be.an('array').with.length(2);
+        expect(parsedResponseBody.allOf[0]).to.deep.equal({ $ref: '#/definitions/User' });
+        expect(parsedResponseBody.definitions.User).to.deep.equal({
+          type: 'object',
+          properties: { id: { type: 'integer' }, name: { type: 'string' } }
+        });
         expect(parsedResponseBody.allOf[1]).to.have.property('type', 'object');
         expect(parsedResponseBody.allOf[1].properties).to.have.property('timestamp');
 
@@ -1552,7 +1611,7 @@ describe('convertV2WithTypes', function() {
       expect(element).to.be.an('object').that.includes.keys('request', 'response');
 
       // Request body
-      const reqBody = JSON.parse(element.request.body);
+      const reqBody = dereferenceTypeSchema(JSON.parse(element.request.body));
       expect(reqBody).to.have.property('title', 'GetWidgetRequest');
       expect(reqBody).to.have.property('description', 'Parameters that refine the fetch.');
       expect(reqBody.properties.verbose).to.have.property('title', 'VerboseFlag');
@@ -1586,7 +1645,7 @@ describe('convertV2WithTypes', function() {
 
       // Response 200 body
       const res200 = element.response['200'];
-      const res200Body = JSON.parse(res200.body);
+      const res200Body = dereferenceTypeSchema(JSON.parse(res200.body));
       expect(res200Body).to.have.property('allOf');
       expect(res200Body.allOf[0]).to.have.property('title', 'BaseWidget');
       expect(res200Body.allOf[0]).to.have.property('description', 'Base fields of a widget.');
@@ -1629,7 +1688,7 @@ describe('convertV2WithTypes', function() {
         .to.have.property('description', 'License key string.');
 
       // Response 404 body
-      const res404Body = JSON.parse(element.response['404'].body);
+      const res404Body = dereferenceTypeSchema(JSON.parse(element.response['404'].body));
       expect(res404Body.allOf[0]).to.have.property('title', 'Error');
       expect(res404Body.allOf[0]).to.have.property('description', 'Standard error envelope.');
       expect(res404Body.allOf[0].properties.code).to.have.property('title', 'ErrorCode');
@@ -1640,7 +1699,7 @@ describe('convertV2WithTypes', function() {
       expect(res404Body.allOf[0].properties.details).to.have.property('description', 'Optional error details.');
 
       // Response empty status code body
-      const res500Body = JSON.parse(element.response.default.body);
+      const res500Body = dereferenceTypeSchema(JSON.parse(element.response.default.body));
       expect(res500Body).to.have.property('title', 'Error');
       expect(res500Body).to.have.property('description', 'Standard error envelope.');
       expect(res500Body.properties.code).to.have.property('title', 'ErrorCode');
@@ -1652,7 +1711,7 @@ describe('convertV2WithTypes', function() {
       // verify arrays preserve title and description
       const inventoryElement = extractedTypes['get/inventory'];
       expect(inventoryElement).to.be.an('object').that.includes.keys('response');
-      const inventoryResBody = JSON.parse(inventoryElement.response['200'].body);
+      const inventoryResBody = dereferenceTypeSchema(JSON.parse(inventoryElement.response['200'].body));
       expect(inventoryResBody).to.have.property('type', 'array');
       expect(inventoryResBody).to.have.property('title', 'ArrayOfInventoryItem');
       expect(inventoryResBody).to.have.property('description', 'A list of inventory items.');
@@ -2733,7 +2792,7 @@ describe('convertV2WithTypes', function() {
         const getUsersTypes = conversionResult.extractedTypes['get/users'];
         expect(getUsersTypes).to.have.property('response');
         expect(getUsersTypes.response).to.have.property('200');
-        const getUsersResponseBody = JSON.parse(getUsersTypes.response['200'].body);
+        const getUsersResponseBody = dereferenceTypeSchema(JSON.parse(getUsersTypes.response['200'].body));
         expect(getUsersResponseBody).to.have.property('type', 'array');
         expect(getUsersResponseBody.items).to.have.property('type', 'object');
         expect(getUsersResponseBody.items.properties).to.have.property('id');
@@ -2744,7 +2803,7 @@ describe('convertV2WithTypes', function() {
         const createUserTypes = conversionResult.extractedTypes['post/users'];
         expect(createUserTypes).to.have.property('request');
         expect(createUserTypes.request).to.have.property('body');
-        const createUserRequestBody = JSON.parse(createUserTypes.request.body);
+        const createUserRequestBody = dereferenceTypeSchema(JSON.parse(createUserTypes.request.body));
         expect(createUserRequestBody).to.have.property('type', 'object');
         expect(createUserRequestBody.properties).to.have.property('id');
         expect(createUserRequestBody.properties).to.have.property('name');
@@ -2754,7 +2813,7 @@ describe('convertV2WithTypes', function() {
         const getProductsTypes = conversionResult.extractedTypes['get/products'];
         expect(getProductsTypes).to.have.property('response');
         expect(getProductsTypes.response).to.have.property('200');
-        const getProductsResponseBody = JSON.parse(getProductsTypes.response['200'].body);
+        const getProductsResponseBody = dereferenceTypeSchema(JSON.parse(getProductsTypes.response['200'].body));
         expect(getProductsResponseBody).to.have.property('type', 'array');
         expect(getProductsResponseBody.items.properties).to.have.property('id');
         expect(getProductsResponseBody.items.properties).to.have.property('name');
@@ -3620,7 +3679,8 @@ describe('convertV2WithTypes', function() {
         schemas: { ProviderName: { type: 'string', enum: ['PROVIDER_A', 'PROVIDER_B'] } }
       });
 
-      expect(body.propertyNames).to.deep.equal({ type: 'string', enum: ['PROVIDER_A', 'PROVIDER_B'] });
+      expect(body.propertyNames).to.deep.equal({ $ref: '#/definitions/ProviderName' });
+      expect(body.definitions.ProviderName).to.deep.equal({ type: 'string', enum: ['PROVIDER_A', 'PROVIDER_B'] });
     });
 
     it('should preserve boolean propertyNames', async function() {
@@ -3662,5 +3722,202 @@ describe('convertV2WithTypes', function() {
       expect(body.properties.meta.additionalProperties).to.equal(false);
       expect(body.properties.meta.properties).to.deep.equal({ extra: {} });
     });
+  });
+});
+
+describe('definition-based type references', function() {
+  const convertWithTypes = (components, requestSchema, responseSchema) => {
+    const spec = {
+      openapi: '3.0.0',
+      info: { title: 'Type definitions', version: '1.0.0' },
+      paths: {
+        '/types': {
+          post: {
+            requestBody: { content: { 'application/json': { schema: requestSchema } } },
+            responses: {
+              '200': {
+                description: 'OK',
+                content: { 'application/json': { schema: responseSchema || { type: 'string' } } }
+              }
+            }
+          }
+        }
+      },
+      components: { schemas: components }
+    };
+
+    return new Promise((resolve, reject) => {
+      Converter.convertV2WithTypes({ type: 'json', data: spec }, {}, (err, result) => {
+        if (err) { return reject(err); }
+        resolve({
+          request: result.extractedTypes['post/types'].request.body === undefined ?
+            undefined : JSON.parse(result.extractedTypes['post/types'].request.body),
+          response: result.extractedTypes['post/types'].response['200'].body === undefined ?
+            undefined : JSON.parse(result.extractedTypes['post/types'].response['200'].body),
+          collection: result.output[0].data,
+          types: result.extractedTypes
+        });
+      });
+    });
+  };
+
+  const collectLocalRefs = (node, refs = []) => {
+    if (Array.isArray(node)) {
+      node.forEach((item) => { collectLocalRefs(item, refs); });
+    }
+    else if (node && typeof node === 'object') {
+      Object.entries(node).forEach(([key, value]) => {
+        if (key === '$ref' && typeof value === 'string') {
+          refs.push(value);
+        }
+        else {
+          collectLocalRefs(value, refs);
+        }
+      });
+    }
+    return refs;
+  };
+
+  it('emits local refs and root definitions instead of inline expanding body refs', async function() {
+    const address = {
+        type: 'object',
+        properties: { street: { type: 'string' }, city: { type: 'string' } },
+        required: ['street', 'city']
+      },
+      { request } = await convertWithTypes(
+        { Address: address },
+        { type: 'array', items: { $ref: '#/components/schemas/Address' } }
+      );
+
+    expect(request).to.deep.equal({
+      type: 'array',
+      items: { $ref: '#/definitions/Address' },
+      definitions: {
+        Address: {
+          type: 'object',
+          properties: { street: { type: 'string' }, city: { type: 'string' } },
+          required: ['street', 'city']
+        }
+      }
+    });
+    expect(request).to.not.have.nested.property('items.type');
+  });
+
+  it('deduplicates shared and transitive refs and supports recursive definitions', async function() {
+    const schemas = {
+        Address: { type: 'object', properties: { city: { type: 'string' } } },
+        User: {
+          type: 'object',
+          properties: {
+            home: { $ref: '#/components/schemas/Address' },
+            work: { $ref: '#/components/schemas/Address' },
+            friends: { type: 'array', items: { $ref: '#/components/schemas/User' } }
+          }
+        }
+      },
+      { request, response } = await convertWithTypes(schemas,
+        { $ref: '#/components/schemas/User' },
+        { type: 'array', items: { $ref: '#/components/schemas/User' } });
+
+    expect(request).to.deep.include({ $ref: '#/definitions/User' });
+    expect(request.definitions.User.properties.home).to.deep.equal({ $ref: '#/definitions/Address' });
+    expect(request.definitions.User.properties.work).to.deep.equal({ $ref: '#/definitions/Address' });
+    expect(request.definitions.User.properties.friends.items).to.deep.equal({ $ref: '#/definitions/User' });
+    expect(request.definitions.Address).to.deep.equal({ type: 'object', properties: { city: { type: 'string' } } });
+    expect(Object.keys(request.definitions)).to.have.members(['User', 'Address']);
+    expect(response.items).to.deep.equal({ $ref: '#/definitions/User' });
+
+    for (const ref of collectLocalRefs(request)) {
+      expect(request.definitions).to.have.property(ref.slice('#/definitions/'.length));
+    }
+    for (const ref of collectLocalRefs(response)) {
+      expect(response.definitions).to.have.property(ref.slice('#/definitions/'.length));
+    }
+  });
+
+  it('keeps raw refs consistent across operations and example generation', async function() {
+    const { types, collection } = await convertWithTypes(
+      { Address: { type: 'object', properties: { city: { type: 'string' } } } },
+      { $ref: '#/components/schemas/Address' },
+      { $ref: '#/components/schemas/Address' }
+    );
+
+    expect(types['post/types'].request.body).to.include('"$ref": "#/definitions/Address"');
+    expect(types['post/types'].response['200'].body).to.include('"$ref": "#/definitions/Address"');
+    expect(JSON.stringify(collection)).to.not.include('#/definitions/');
+    expect(JSON.stringify(collection)).to.include('city');
+  });
+
+  it('uses collision-safe names and JSON Pointer escaping for deep refs', async function() {
+    const { request } = await convertWithTypes({
+      First: { type: 'object', properties: { Address: { type: 'string', minLength: 1 } } },
+      Second: { type: 'object', properties: { Address: { type: 'integer', minimum: 2 } } },
+      'Address/Primary': { type: 'boolean' }
+    }, {
+      type: 'object',
+      properties: {
+        first: { $ref: '#/components/schemas/First/properties/Address' },
+        second: { $ref: '#/components/schemas/Second/properties/Address' },
+        primary: { $ref: '#/components/schemas/Address~1Primary' }
+      }
+    });
+
+    expect(request.properties.first).to.deep.equal({ $ref: '#/definitions/Address' });
+    expect(request.properties.second).to.deep.equal({ $ref: '#/definitions/Address_1' });
+    expect(request.properties.primary).to.deep.equal({ $ref: '#/definitions/Address~1Primary' });
+    expect(request.definitions.Address).to.deep.include({ type: 'string', minLength: 1 });
+    expect(request.definitions.Address_1).to.deep.include({ type: 'integer', minimum: 2 });
+    expect(request.definitions['Address/Primary']).to.deep.include({ type: 'boolean' });
+  });
+
+  it('reduces serialized size for repeated refs without changing inline-only schemas', async function() {
+    const address = {
+        type: 'object',
+        properties: {
+          street: { type: 'string', description: 'Street name' },
+          city: { type: 'string', description: 'City name' },
+          postalCode: { type: 'string', pattern: '^[0-9]+$' }
+        },
+        required: ['street', 'city']
+      },
+      properties = {};
+    for (let index = 0; index < 12; index++) {
+      properties[`address${index}`] = { $ref: '#/components/schemas/Address' };
+    }
+
+    const { request } = await convertWithTypes({ Address: address }, { type: 'object', properties }),
+      inline = JSON.stringify(dereferenceTypeSchema(request)),
+      inlineOnly = await convertWithTypes({}, { type: 'object', properties: { name: { type: 'string' } } });
+
+    expect(request.definitions.Address).to.deep.equal({
+      type: 'object',
+      properties: {
+        street: { type: 'string', description: 'Street name' },
+        city: { type: 'string', description: 'City name' },
+        postalCode: { type: 'string', pattern: '^[0-9]+$' }
+      },
+      required: ['street', 'city']
+    });
+    expect(JSON.stringify(request).length).to.be.lessThan(inline.length);
+    expect(inlineOnly.request).to.deep.equal({ type: 'object', properties: { name: { type: 'string' } } });
+    expect(inlineOnly.request).to.not.have.property('definitions');
+  });
+
+  it('does not emit dangling refs for missing targets or alias cycles', async function() {
+    const missing = await convertWithTypes({ Missing: { $ref: '#/components/schemas/Unknown' } },
+        { $ref: '#/components/schemas/Missing' }),
+      cyclic = await convertWithTypes({
+        A: { $ref: '#/components/schemas/B' },
+        B: { $ref: '#/components/schemas/A' }
+      }, { $ref: '#/components/schemas/A' });
+
+    expect(missing.request).to.be.oneOf([undefined, {}]);
+    expect(cyclic.request).to.be.oneOf([undefined, {}]);
+    if (missing.request) {
+      expect(missing.request).to.not.have.property('definitions');
+    }
+    if (cyclic.request) {
+      expect(cyclic.request).to.not.have.property('definitions');
+    }
   });
 });
