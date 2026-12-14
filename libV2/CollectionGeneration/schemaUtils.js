@@ -3705,7 +3705,11 @@ module.exports = {
     // circular require.
     const contractTestEvent = context.computedOptions.generateContractTests ?
       buildContractTestEvent(context, operationItem, operationKey, { resolveSchema, resolvePathItemParams, request,
-        auth: request.auth || generateAuthForCollectionFromOpenAPI(context.openapi, context.openapi.security) }) : [];
+        auth: request.auth || generateAuthForCollectionFromOpenAPI(context.openapi, context.openapi.security),
+        // The operation as written, from the copy taken before conversion rewrote the spec.
+        specOperation: getPathItemOperation(_.get(context.contractSpecComponents, ['paths', path]), method,
+          isAdditionalOperation ? requestMethod : undefined),
+        lookupSchemaInSpecComponents }) : [];
 
     return {
       request: Object.assign({

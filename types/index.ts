@@ -189,7 +189,11 @@ export interface Options {
   /** Enable nested folder hierarchy using tags */
   nestedFolderHierarchy?: boolean;
 
-  /** Add a contract test (status-code + response-schema assertions) to each generated request */
+  /**
+   * Add a contract test to each generated request: status code, response body and required response headers.
+   * Once a request other than a DELETE succeeds, it is also sent again without each required key and without
+   * valid credentials, expecting a rejection. A request the API wrongly accepts is not undone.
+   */
   generateContractTests?: boolean;
 
   /** Whether or not schemas should be faked */
