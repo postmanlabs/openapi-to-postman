@@ -1011,6 +1011,86 @@ let QUERYPARAM = 'query',
   },
 
   /**
+   * Escape one token for use in a JSON Pointer.
+   *
+   * @param {String} token - Token to escape
+   * @returns {String} Escaped token
+   */
+  escapeJsonPointerToken = (token) => {
+    return String(token).replace(/~/g, '~0').replace(/\//g, '~1');
+  },
+
+  /**
+   * Get a deterministic, collision-free name for a definition in one body schema.
+   * The complete original ref remains the registry identity; the suffix is only a display name.
+   *
+   * @param {Object} registry - Per-body definition registry
+   * @param {String} ref - Original OpenAPI ref
+   * @returns {String} Definition name
+   */
+  getDefinitionName = (registry, ref) => {
+    if (registry.namesByRef.has(ref)) {
+      return registry.namesByRef.get(ref);
+    }
+
+    const decodedRef = ref.split('/').map((part) => {
+      try {
+        return decodeURIComponent(part.replace(/~1/g, '/').replace(/~0/g, '~'));
+      }
+      catch (e) {
+        return part;
+      }
+    });
+    let baseName = _.last(decodedRef) || 'Schema',
+      name = baseName,
+      suffix = 1;
+
+    while (registry.refsByName.has(name) && registry.refsByName.get(name) !== ref) {
+      name = `${baseName}_${suffix++}`;
+    }
+
+    registry.namesByRef.set(ref, name);
+    registry.refsByName.set(name, ref);
+
+    return name;
+  },
+
+  getLocalRefForType = (registry, ref) => {
+    return { $ref: '#/definitions/' + escapeJsonPointerToken(getDefinitionName(registry, ref)) };
+  },
+
+  /**
+   * Follow a chain of refs to the schema that the legacy inline resolver would have returned.
+   * Shared refs inside the resolved target are intentionally left for the type traversal.
+   *
+   * @param {Object} context - Type-only conversion context
+   * @param {String} ref - Original ref
+   * @param {Set} seenRef - Refs on the current alias chain
+   * @returns {Object} Ref chain outcome
+   */
+  resolveTypeRefChain = (context, ref, seenRef = new Set()) => {
+    if (seenRef.has(ref)) {
+      return { schema: { value: '<Circular reference to ' + ref + ' detected>' } };
+    }
+
+    const target = resolveRefFromSchema(context, ref),
+      nextRef = _.get(target, '$ref');
+
+    if (_.has(target, 'value')) {
+      return { schema: target };
+    }
+
+    if (!nextRef) {
+      return { schema: target, ref };
+    }
+
+    const nextSeenRef = new Set(seenRef);
+    nextSeenRef.add(ref);
+
+    return resolveTypeRefChain(context, nextRef, nextSeenRef);
+  },
+
+  /**
    * Resolve a given ref from the schema
    *
    * @param {Object} context - Global context
@@ -1106,6 +1186,20 @@ let QUERYPARAM = 'query',
 
     if (schema.$ref) {
       const schemaRef = schema.$ref;
+
+      if (resolveFor === TYPES_GENERATION && context.typeDefinitions) {
+        const outcome = resolveTypeRefChain(context, schemaRef);
+
+        if (_.has(outcome.schema, 'value')) {
+          return outcome.schema;
+        }
+
+        if (outcome.ref) {
+          return getLocalRefForType(context.typeDefinitions, outcome.ref);
+        }
+
+        return outcome.schema;
+      }
 
       if (seenRef.has(schemaRef)) {
         return {
@@ -1329,14 +1423,14 @@ let QUERYPARAM = 'query',
     if (source.hasOwnProperty('additionalProperties')) {
       target.additionalProperties = _.isBoolean(source.additionalProperties) ?
         source.additionalProperties :
-        processSchema(source.additionalProperties);
+        processSchema(source.additionalProperties); // eslint-disable-line no-use-before-define
     }
 
     if (_.isBoolean(source.propertyNames)) {
       target.propertyNames = source.propertyNames;
     }
     else if (_.isPlainObject(source.propertyNames)) {
-      target.propertyNames = processSchema(source.propertyNames);
+      target.propertyNames = processSchema(source.propertyNames); // eslint-disable-line no-use-before-define
     }
 
     return target;
@@ -1349,6 +1443,10 @@ let QUERYPARAM = 'query',
  * @returns {Object} The processed schema details.
  */
   processSchema = (resolvedSchema) => {
+    if (resolvedSchema.$ref) {
+      return _.assign({}, resolvedSchema);
+    }
+
     if (resolvedSchema.anyOf) {
       return {
         title: resolvedSchema.title,
@@ -1400,12 +1498,13 @@ let QUERYPARAM = 'query',
 
         for (let [propName, propValue] of Object.entries(resolvedSchema.properties)) {
           // Keep untyped properties (e.g. {} or enum-only) so closed objects still accept them
-          if (!propValue.type && !propValue.anyOf && !propValue.oneOf && !propValue.allOf) {
+          if (!propValue.type && !propValue.$ref && !propValue.anyOf && !propValue.oneOf && !propValue.allOf) {
             schemaDetails.properties[propName] = processSchema(propValue);
             continue;
           }
           const propertyDetails = {
             type: propValue.type,
+            $ref: propValue.$ref,
             deprecated: propValue.deprecated,
             enum: propValue.enum || undefined,
             minLength: propValue.minLength,
@@ -1485,6 +1584,76 @@ let QUERYPARAM = 'query',
       maximum: resolvedSchema.maximum,
       pattern: resolvedSchema.pattern
     };
+  },
+
+  /**
+   * Project one body schema into type information with local refs and a per-body definition graph.
+   * A separate context keeps these ref-bearing intermediates out of the cache used by CONVERSION.
+   *
+   * @param {Object} context - Global conversion context
+   * @param {Object} originalSchema - OpenAPI schema to project
+   * @returns {Object} Type schema with root definitions for every reachable ref
+   */
+  processSchemaWithDefinitions = (context, originalSchema) => {
+    const registry = {
+        namesByRef: new Map(),
+        refsByName: new Map(),
+        entriesByRef: new Map()
+      },
+      typeContext = Object.assign({}, context, {
+        schemaCache: {},
+        readOnlyPropCache: {},
+        writeOnlyPropCache: {},
+        specComponents: context.typeSpecComponents || context.specComponents,
+        typeDefinitions: registry
+      }),
+      pendingRefs = [],
+      // eslint-disable-next-line no-use-before-define
+      resolvedSchema = resolveSchema(typeContext, _.cloneDeep(originalSchema), {
+        resolveFor: TYPES_GENERATION
+      });
+
+    let processedSchema;
+
+    if (resolvedSchema.type || resolvedSchema.$ref || resolvedSchema.anyOf || resolvedSchema.oneOf ||
+      resolvedSchema.allOf) {
+      processedSchema = processSchema(resolvedSchema);
+    }
+
+    pendingRefs.push(...registry.namesByRef.keys());
+
+    // Register every name before resolving targets. A later deep-pointer collision must never
+    // change a name that was already emitted at an earlier ref occurrence.
+    for (const ref of pendingRefs) {
+      registry.entriesByRef.set(ref, getDefinitionName(registry, ref));
+    }
+
+    for (let index = 0; index < pendingRefs.length; index++) {
+      const ref = pendingRefs[index],
+        target = resolveRefFromSchema(typeContext, ref),
+        resolvedTarget = _resolveSchema(typeContext, _.cloneDeep(target), 0, TYPES_GENERATION, new Set(), '');
+
+      registry.entriesByRef.set(ref, processSchema(resolvedTarget));
+
+      for (const nestedRef of registry.namesByRef.keys()) {
+        if (!registry.entriesByRef.has(nestedRef)) {
+          registry.entriesByRef.set(nestedRef, getDefinitionName(registry, nestedRef));
+          pendingRefs.push(nestedRef);
+        }
+      }
+    }
+
+    const definitions = {};
+
+    for (const ref of pendingRefs) {
+      definitions[getDefinitionName(registry, ref)] = registry.entriesByRef.get(ref);
+    }
+
+    if (processedSchema && !_.isEmpty(definitions)) {
+      processedSchema.definitions = definitions;
+    }
+
+    return processedSchema;
   },
 
   /**
@@ -2208,13 +2377,23 @@ let QUERYPARAM = 'query',
     // since they are otherwise flattened while resolving the schema
     if (context.enableTypeFetching && requestBodySchema) {
       const originalSchema = requestBodySchema.schema || requestBodySchema,
-        resolvedSchema = resolveSchema(
-          context,
-          originalSchema,
-          { resolveFor: TYPES_GENERATION });
+        // The legacy warm-up mutates inline roots in place. Keep their original refs for the
+        // definitions projection while leaving that warm-up's collection-facing behavior intact.
+        typeSchema = _.cloneDeep(originalSchema);
 
-      if (resolvedSchema.type || resolvedSchema.anyOf || resolvedSchema.oneOf || resolvedSchema.allOf) {
-        resolvedSchemaTypes.push(processSchema(resolvedSchema));
+      if (!context.typeSpecComponents) {
+        context.typeSpecComponents = _.cloneDeep(context.specComponents);
+      }
+
+      // Preserve the existing cache topology consumed by CONVERSION and schema-faker. The legacy
+      // pass warms only normal inline schemas; local-ref intermediates stay in typeContext's cache.
+      // Its return value is deliberately discarded in favor of the definitions-based projection.
+      resolveSchema(context, originalSchema, { resolveFor: TYPES_GENERATION });
+
+      const processedSchema = processSchemaWithDefinitions(context, typeSchema);
+
+      if (processedSchema) {
+        resolvedSchemaTypes.push(processedSchema);
       }
     }
 

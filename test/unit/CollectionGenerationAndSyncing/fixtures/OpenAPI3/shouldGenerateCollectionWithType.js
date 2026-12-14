@@ -118,12 +118,34 @@ module.exports = {
         request: {
           headers: '[]',
           pathParam: '[]',
-          queryParam:
-            '[\n  {\n    "keyName": "limit1",\n    "properties": {\n      "type": "integer",\n      "format": "int32",\n      "default": "<integer>"\n    }\n  }\n]'
+          queryParam: [
+            '[',
+            '  {',
+            '    "keyName": "limit1",',
+            '    "properties": {',
+            '      "type": "integer",',
+            '      "format": "int32",',
+            '      "default": "<integer>"',
+            '    }',
+            '  }',
+            ']'
+          ].join('\n')
         },
         response: {
           500: {
-            body: '{\n  "type": "object",\n  "properties": {\n    "code": {\n      "type": "integer",\n      "format": "int32"\n    },\n    "message": {\n      "type": "string"\n    }\n  },\n  "required": [\n    "code",\n    "message"\n  ]\n}',
+            body: JSON.stringify({
+              $ref: '#/definitions/Error',
+              definitions: {
+                Error: {
+                  type: 'object',
+                  properties: {
+                    code: { type: 'integer', format: 'int32' },
+                    message: { type: 'string' }
+                  },
+                  required: ['code', 'message']
+                }
+              }
+            }, null, 2),
             headers: '[]'
           }
         }
