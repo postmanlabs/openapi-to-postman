@@ -10,7 +10,8 @@ import type {
   OptionsRecord,
   BundleResult,
   FilesResult,
-  ValidationResult
+  ValidationResult,
+  SpecValidationErrorCode
 } from './types';
 
 export type {
@@ -21,14 +22,51 @@ export type {
   ConversionIssue,
   BundleResult,
   FilesResult,
-  ValidationResult
+  ValidationResult,
+  SpecValidationErrorCode,
+  SpecValidationErrorMeta
 } from './types';
 
 const { MODULE_VERSION } = require('../lib/schemapack.js');
 const SchemaPack = require('../lib/schemapack.js').SchemaPack;
 const UserError = require('../lib/common/UserError');
+const specValidationErrors = require('../lib/common/specValidationErrors.js');
+const { assignErrorCode } = specValidationErrors;
+
+/**
+ * Codes for known specification authoring errors, attached as `code` to validation results and errors
+ */
+export const SPEC_VALIDATION_ERROR_CODES: { readonly [Code in SpecValidationErrorCode]: Code } =
+  specValidationErrors.SPEC_VALIDATION_ERROR_CODES;
+
+/**
+ * Returns the user-facing message for a specification validation error code
+ * @param {unknown} code - Validation error code, as attached to validation results and errors
+ * @param {unknown} [meta] - Details reported along with the code
+ * @param {string} [expectedVersion] - Version the specification is set up as (2.0, 3.0, 3.1 or 3.2), used when meta
+ * doesn't carry it
+ * @returns {string | undefined} The message, or undefined for an unknown code or incomplete meta
+ */
+export function getSpecValidationErrorMessage(
+  code: unknown,
+  meta?: unknown,
+  expectedVersion?: string
+): string | undefined {
+  return specValidationErrors.getSpecValidationErrorMessage(code, meta, expectedVersion);
+}
 
 const DEFAULT_INVALID_ERROR = 'Provided definition is invalid';
+
+/**
+ * Creates the error returned when the specification fails validation, carrying the validation code and meta if any
+ * @param {object} schema - The SchemaPack instance that failed validation
+ * @returns {Error} UserError with the validation reason
+ */
+function createValidationError(schema: { validationResult?: ValidationResult | null }): Error {
+  const error = new UserError(_.get(schema, 'validationResult.reason', DEFAULT_INVALID_ERROR));
+
+  return assignErrorCode(error, schema.validationResult);
+}
 
 /**
  * Converts an OpenAPI specification to a Postman Collection (v1 API)
@@ -43,7 +81,7 @@ export function convert(input: SpecificationInput, options: Options, cb: Callbac
   if (schema.validated) {
     return schema.convert(cb);
   }
-  return cb(new UserError(_.get(schema, 'validationResult.reason', DEFAULT_INVALID_ERROR)));
+  return cb(createValidationError(schema));
 }
 
 /**
@@ -60,7 +98,7 @@ export function convertV2(input: SpecificationInput, options: Options, cb: Callb
     return schema.convertV2(cb);
   }
 
-  return cb(new UserError(_.get(schema, 'validationResult.reason', DEFAULT_INVALID_ERROR)));
+  return cb(createValidationError(schema));
 }
 
 /**
@@ -78,7 +116,7 @@ export function convertV2WithTypes(input: SpecificationInput, options: Options, 
     return schema.convertV2(cb);
   }
 
-  return cb(new UserError(_.get(schema, 'validationResult.reason', DEFAULT_INVALID_ERROR)));
+  return cb(createValidationError(schema));
 }
 
 /**
@@ -185,7 +223,7 @@ export function syncCollection(
     return schema.syncCollection(currentCollection, syncOptions, cb);
   }
 
-  return cb(new UserError(_.get(schema, 'validationResult.reason', DEFAULT_INVALID_ERROR)));
+  return cb(createValidationError(schema));
 }
 
 export { SchemaPack };
@@ -203,5 +241,7 @@ export default {
   detectRelatedFiles,
   bundle,
   syncCollection,
+  getSpecValidationErrorMessage,
+  SPEC_VALIDATION_ERROR_CODES,
   SchemaPack
 };
