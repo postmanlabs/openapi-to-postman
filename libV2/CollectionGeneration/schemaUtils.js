@@ -720,6 +720,21 @@ let QUERYPARAM = 'query',
   },
 
   /**
+   * A path's or webhook's path item as written, from the copy of the spec taken for contract tests, following
+   * a $ref to it as the converter does.
+   *
+   * @param {Object} context - Global context object
+   * @param {String} path - the path, or the webhook's name
+   * @returns {Object|undefined} the path item
+   */
+  contractSpecPathItem = (context, path) => {
+    const specComponents = context.contractSpecComponents,
+      pathItem = _.get(specComponents, [_.has(context, 'currentOperation.webhook') ? 'webhooks' : 'paths', path]);
+
+    return _.has(pathItem, '$ref') ? lookupSchemaInSpecComponents({ specComponents }, pathItem.$ref) : pathItem;
+  },
+
+  /**
    * Resolve a given ref from the schema
    * @param {Object} context - Global context object
    * @param {Object} $ref - Ref that is to be resolved
@@ -3707,7 +3722,7 @@ module.exports = {
       buildContractTestEvent(context, operationItem, operationKey, { resolveSchema, resolvePathItemParams, request,
         auth: request.auth || generateAuthForCollectionFromOpenAPI(context.openapi, context.openapi.security),
         // The operation as written, from the copy taken before conversion rewrote the spec.
-        specOperation: getPathItemOperation(_.get(context.contractSpecComponents, ['paths', path]), method,
+        specOperation: getPathItemOperation(contractSpecPathItem(context, path), method,
           isAdditionalOperation ? requestMethod : undefined),
         lookupSchemaInSpecComponents }) : [];
 

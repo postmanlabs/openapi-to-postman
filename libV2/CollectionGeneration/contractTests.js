@@ -46,17 +46,20 @@ const _ = require('lodash'),
   },
 
   /**
-   * JSON Schema draft-07 standard `format` values. The Postman/Newman runtime validates the embedded
-   * schema with Ajv 6 (default `unknownFormats: true`), which THROWS at compile time on any other
-   * `format` — so OpenAPI's non-standard formats (`int64`, `byte`, `binary`, `password`, ...) must be
-   * dropped. Keeping only these standard formats preserves meaningful validation without the throw, and
-   * is validator-agnostic (also fine under a future Ajv 7/8).
+   * The `format` values the Postman runtime's Ajv 6 knows. It validates the embedded schema with
+   * `unknownFormats: true`, so it THROWS at compile time on any other `format`: OpenAPI's own (`int64`, `byte`,
+   * `password`, ...) and the standard ones Ajv 6 lacks (`duration`, `idn-email`, `idn-hostname`, `iri`,
+   * `iri-reference`) are dropped.
    */
-  STANDARD_JSON_SCHEMA_FORMATS = new Set([
-    'date-time', 'date', 'time', 'duration', 'email', 'idn-email', 'hostname', 'idn-hostname',
-    'ipv4', 'ipv6', 'uri', 'uri-reference', 'iri', 'iri-reference', 'uri-template', 'json-pointer',
-    'relative-json-pointer', 'regex', 'uuid'
+  SANDBOX_FORMATS = new Set([
+    'date-time', 'date', 'time', 'email', 'hostname', 'ipv4', 'ipv6', 'uri', 'uri-reference', 'uri-template',
+    'json-pointer', 'relative-json-pointer', 'regex', 'uuid'
   ]),
+
+  // Keywords whose value is a schema or a list of schemas, or a map of schemas.
+  SUBSCHEMA_KEYWORDS = ['items', 'additionalItems', 'additionalProperties', 'not', 'contains', 'propertyNames', 'if',
+    'then', 'else', 'allOf', 'anyOf', 'oneOf', 'prefixItems'],
+  SUBSCHEMA_MAP_KEYWORDS = ['properties', 'patternProperties'],
 
   /**
    * OpenAPI-only keywords that are NOT part of JSON Schema. They are meaningless to (and silently
@@ -100,7 +103,8 @@ const _ = require('lodash'),
    * assertion validates correctly under the Postman sandbox's Ajv 6 (and any other validator):
    *   - `nullable: true` -> standard nullability (`type: [.., 'null']` or an `anyOf` with `{type:'null'}`)
    *   - OpenAPI-only annotation keywords removed (see OPENAPI_ONLY_KEYWORDS)
-   *   - non-standard `format` values dropped (see STANDARD_JSON_SCHEMA_FORMATS)
+   *   - `format` values Ajv 6 doesn't know dropped (see SANDBOX_FORMATS)
+   *   - OAS 3.0 boolean exclusive bounds and OAS 3.1 `prefixItems` written the draft-07 way
    *
    * Recurses ONLY into real schema positions (never a blind key walk) so that user schemas with a
    * property literally named `example`/`format`/`default` are not corrupted. Mutates in place.
@@ -127,7 +131,7 @@ const _ = require('lodash'),
 
     delete node.nullable;
 
-    if (typeof node.format === 'string' && !STANDARD_JSON_SCHEMA_FORMATS.has(node.format)) {
+    if (typeof node.format === 'string' && !SANDBOX_FORMATS.has(node.format)) {
       delete node.format;
     }
 
@@ -143,41 +147,20 @@ const _ = require('lodash'),
       }
     });
 
-    // Recurse into schema-bearing positions only.
-    if (_.isObject(node.properties)) {
-      Object.keys(node.properties).forEach((key) => {
-        return sanitizeContractSchema(node.properties[key]);
-      });
-    }
-
-    if (_.isObject(node.patternProperties)) {
-      Object.keys(node.patternProperties).forEach((key) => {
-        return sanitizeContractSchema(node.patternProperties[key]);
-      });
-    }
-
-    if (_.isObject(node.additionalProperties)) {
-      sanitizeContractSchema(node.additionalProperties);
-    }
-
-    // `items` / `additionalItems` may be a single schema or an array of schemas.
-    if (_.isObject(node.items)) {
-      sanitizeContractSchema(node.items);
-    }
-
-    if (_.isObject(node.additionalItems)) {
-      sanitizeContractSchema(node.additionalItems);
-    }
-
-    ['allOf', 'anyOf', 'oneOf'].forEach((keyword) => {
-      if (_.isArray(node[keyword])) {
-        node[keyword].forEach(sanitizeContractSchema);
+    // An OAS 3.1 tuple, `prefixItems` and then `items` for the rest, is draft-07's `items` list and `additionalItems`.
+    if (_.isArray(node.prefixItems)) {
+      if (_.has(node, 'items')) {
+        node.additionalItems = node.items;
       }
-    });
-
-    if (_.isObject(node.not)) {
-      sanitizeContractSchema(node.not);
+      node.items = node.prefixItems;
+      delete node.prefixItems;
     }
+
+    // Recurse into schema-bearing positions only.
+    SUBSCHEMA_KEYWORDS.forEach((keyword) => { sanitizeContractSchema(node[keyword]); });
+    SUBSCHEMA_MAP_KEYWORDS.forEach((keyword) => {
+      _.values(_.isPlainObject(node[keyword]) ? node[keyword] : {}).forEach(sanitizeContractSchema);
+    });
 
     // Apply nullability last, after children are sanitized (the wrap case restructures this node).
     if (isNullable) {
@@ -187,10 +170,9 @@ const _ = require('lodash'),
     return node;
   },
 
-  // Keywords whose value is a schema or a list of schemas, or a map of schemas: the only ones validationSchema follows.
-  SUBSCHEMA_KEYWORDS = ['items', 'additionalItems', 'additionalProperties', 'not', 'contains', 'propertyNames', 'if',
-    'then', 'else', 'allOf', 'anyOf', 'oneOf', 'prefixItems'],
-  SUBSCHEMA_MAP_KEYWORDS = ['properties', 'patternProperties'],
+  // Keywords that only annotate: beside a $ref, they add nothing to check.
+  ANNOTATION_KEYWORDS = ['title', 'description', 'summary', '$comment', 'deprecated', 'readOnly', 'writeOnly', 'example',
+    'examples', 'default', 'externalDocs', 'xml'],
 
   /**
    * The schema a response body or header is checked against, built from the spec as written: the converter's
@@ -200,20 +182,30 @@ const _ = require('lodash'),
    * included only once. A $ref that can't be
    * found becomes {}, which accepts anything. A value that isn't a schema where one is expected (`nullProp: null`)
    * is left out, as the converter does. writeOnly properties are never sent in a response, so they're left out,
-   * along with their `required` entries.
+   * along with their `required` entries. From OAS 3.1, keywords beside a $ref apply too, so they're kept, under an
+   * `allOf` with it.
    *
    * @param {*} schema - a schema from the spec, or a boolean schema
    * @param {Function} lookup - $ref -> what it points to in the spec, or undefined
+   * @param {boolean} [refSiblings] - whether keywords beside a $ref apply (OAS 3.1 and later)
    * @returns {*} a sanitized copy: the spec's own objects are never changed
    */
-  validationSchema = (schema, lookup) => {
+  validationSchema = (schema, lookup, refSiblings) => {
     const definitions = {},
       isSchema = (value) => { return _.isPlainObject(value) || _.isBoolean(value); },
-      // A schema, following its $ref, and a $ref that points to another one.
-      target = (node, seenRefs = []) => {
-        return _.has(node, '$ref') && !seenRefs.includes(node.$ref) ?
-          target(lookup(node.$ref), seenRefs.concat(node.$ref)) : node;
+      // The keywords beside a $ref that check something, where they apply: not annotations or `x-` extensions.
+      besideRef = (node) => {
+        return refSiblings ? _.omitBy(_.omit(node, ['$ref'].concat(ANNOTATION_KEYWORDS)), (value, key) => {
+          return _.startsWith(key, 'x-');
+        }) : {};
       },
+      // A schema, following its $ref, and a $ref that points to another one, with the keywords beside each.
+      follow = (node, seenRefs = [], beside = []) => {
+        return _.has(node, '$ref') && !seenRefs.includes(node.$ref) ?
+          follow(lookup(node.$ref), seenRefs.concat(node.$ref), beside.concat(_.reject([besideRef(node)], _.isEmpty))) :
+          { node, beside };
+      },
+      target = (node) => { return follow(node).node; },
       // `#/components/schemas/Pet` -> `#/definitions/components~1schemas~1Pet`, copying what it points to once.
       define = (ref) => {
         const key = String(ref).replace(/^#\//, '');
@@ -233,7 +225,10 @@ const _ = require('lodash'),
           return _.cloneDeep(node);
         }
         if (_.has(node, '$ref')) {
-          return { $ref: define(node.$ref) };
+          const ref = { $ref: define(node.$ref) },
+            beside = _.isEmpty(besideRef(node)) ? undefined : copy(besideRef(node));
+
+          return beside ? Object.assign(beside, { allOf: [ref].concat(beside.allOf || []) }) : ref;
         }
 
         // $id and $schema would change how the $refs above are resolved.
@@ -258,9 +253,13 @@ const _ = require('lodash'),
 
         return result;
       },
-      top = target(schema),
+      { node: top, beside } = follow(schema),
       // Its type stays visible at the top, where the header check reads it. A $ref that can't be followed is {}.
       root = sanitizeContractSchema(copy(_.isUndefined(top) || _.has(top, '$ref') ? {} : top));
+
+    if (beside.length && _.isPlainObject(root)) {
+      root.allOf = (root.allOf || []).concat(beside.map((keywords) => { return sanitizeContractSchema(copy(keywords)); }));
+    }
 
     return _.isEmpty(definitions) ? root : Object.assign(root, { definitions });
   },
@@ -296,11 +295,17 @@ const _ = require('lodash'),
       '// Required response headers for this status: each must be sent and match its schema.',
       '(function () {',
       '  // Header values are text: read numbers, booleans and comma-separated arrays as their schema types.',
-      '  function valueFor (text, schema) {',
+      '  function valueFor (text, schema, root) {',
+      '    // A $ref points into the root schema\'s definitions (`/` written `~1`, `~` written `~0`).',
+      '    for (var hops = 0; schema.$ref && hops < 10; hops++) {',
+      '      schema = (root.definitions || {})[schema.$ref.replace("#/definitions/", "").replace(/~1/g, "/")',
+      '        .replace(/~0/g, "~")] || {};',
+      '    }',
+      '',
       '    var type = [].concat(schema.type).filter(function (name) { return name !== "null"; })[0];',
       '',
       '    if (type === "array") {',
-      '      return text.split(",").map(function (item) { return valueFor(item.trim(), schema.items || {}); });',
+      '      return text.split(",").map(function (item) { return valueFor(item.trim(), schema.items || {}, root); });',
       '    }',
       '    if ((type === "integer" || type === "number") && text.trim() !== "" && !isNaN(Number(text))) {',
       '      return Number(text);',
@@ -315,7 +320,7 @@ const _ = require('lodash'),
       '      var value = pm.response.headers.get(header);',
       '',
       '      if (value === undefined) { pm.expect.fail(header + " is required but missing"); }',
-      '      pm.expect(valueFor(value, schema), header + ": " + JSON.stringify(value)).to.have.jsonSchema(schema);',
+      '      pm.expect(valueFor(value, schema, schema), header + ": " + JSON.stringify(value)).to.have.jsonSchema(schema);',
       '    });',
       '  }',
       ''
@@ -724,6 +729,8 @@ const _ = require('lodash'),
     const declaredCodes = [],
       schemasByStatus = {},
       headersByStatus = {},
+      // Keywords beside a $ref apply from OAS 3.1.
+      refSiblings = ['3.1.x', '3.2.x'].includes(_.get(context, 'concreteUtils.version')),
       // A $ref looked up the way the converter does, in the spec as written.
       lookup = (ref) => {
         return lookupSchemaInSpecComponents(
@@ -763,7 +770,7 @@ const _ = require('lodash'),
 
       if (bodySchema) {
         try {
-          schemasByStatus[statusKey] = validationSchema(bodySchema, lookup);
+          schemasByStatus[statusKey] = validationSchema(bodySchema, lookup, refSiblings);
         }
         catch (e) {
           // Skip an unresolvable body schema; the status-code assertion is still emitted.
@@ -778,7 +785,7 @@ const _ = require('lodash'),
             schema = _.get(resolvedHeader, 'schema');
 
           return name.toLowerCase() === 'content-type' || _.get(resolvedHeader, 'required') !== true ? null :
-            { name, schema: schema ? validationSchema(schema, lookup) : {} };
+            { name, schema: schema ? validationSchema(schema, lookup, refSiblings) : {} };
         }
         catch (e) {
           // Skip an unresolvable header; the other checks are still emitted.

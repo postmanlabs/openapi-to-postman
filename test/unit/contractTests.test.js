@@ -440,6 +440,22 @@ describe('generateContractTests — status ranges, response headers, missing key
       expect(run(post, { code: 500, headers: { 'X-Request-Id': 'r-1' } }).passed).to.include(header('X-Request-Id'));
     });
 
+  it('should read a header array\'s items through a $ref', function (done) {
+    const idsSpec = { openapi: '3.0.0', info: { title: 'Ids', version: '1' },
+      components: { schemas: { Id: { type: 'integer' } } },
+      paths: { '/ids': { get: { responses: { 200: { description: 'ok', headers: { 'X-Ids': { required: true,
+        schema: { type: 'array', items: { $ref: '#/components/schemas/Id' } } } } } } } } } };
+
+    Converter.convertV2({ type: 'json', data: idsSpec }, { generateContractTests: true }, (err, result) => {
+      const exec = getContractTestEvent(collectRequestItems(result.output[0].data.item)[0]).script.exec.join('\n');
+
+      expect(err).to.be.null;
+      expect(run(exec, { code: 200, headers: { 'X-Ids': '1, 2' } }).passed).to.include(header('X-Ids'));
+      expect(run(exec, { code: 200, headers: { 'X-Ids': '1,x' } }).failed).to.have.property(header('X-Ids'));
+      done();
+    });
+  });
+
   it('should list each required query, header and body key the request sends, and none for a delete', function () {
     // A $ref parameter is resolved; optional ones, fields the example doesn't send (`missing`), objects it
     // doesn't have (`vet`) and keys inside arrays get no check.
@@ -732,6 +748,83 @@ describe('generateContractTests — response schemas are built from the spec as 
     expect([0, 0.5, 10, 11].map(check)).to.eql([false, true, true, false]);
     expect(numeric).to.eql({ type: 'number', exclusiveMinimum: 0 });
   });
+
+  it('should drop the formats the sandbox\'s Ajv 6 doesn\'t know', async function () {
+    const formats = ['duration', 'idn-email', 'idn-hostname', 'iri', 'iri-reference', 'int64', 'email'],
+      schema = await embedded(respond({ type: 'object',
+        properties: _.zipObject(formats, formats.map((format) => { return { type: 'string', format }; })) }));
+
+    expect(_.pickBy(_.mapValues(schema.properties, 'format'))).to.eql({ email: 'email' });
+  });
+
+  it('should write an OAS 3.1 tuple the draft-07 way', async function () {
+    const schema = await embedded(Object.assign(respond({ type: 'array', prefixItems: [str, { type: 'integer' }],
+        items: false }), { openapi: '3.1.0' })),
+      check = validator().compile(schema);
+
+    expect(schema).to.eql({ type: 'array', items: [{ type: 'string' }, { type: 'integer' }], additionalItems: false });
+    expect([['a', 1], ['a'], ['a', 1, 2], [1]].map(check)).to.eql([true, true, false, false]);
+  });
+
+  it('should sanitize every schema-valued keyword: contains, propertyNames, if, then and else', async function () {
+    const int64 = { type: 'string', format: 'int64', example: '1' },
+      schema = await embedded(respond({ type: 'object', propertyNames: { format: 'int64' },
+        if: { properties: { a: int64 } }, then: { properties: { b: { type: 'string', nullable: true } } },
+        else: { default: {} }, properties: { list: { type: 'array', contains: int64 } } }));
+
+    expect(JSON.stringify(schema)).to.not.match(/int64|example|nullable|default/);
+    expect(schema.then.properties.b.type).to.eql(['string', 'null']);
+    expect(validator().validate(schema, { list: ['x'], b: null })).to.equal(true);
+  });
+
+  it('should apply the keywords beside a $ref from OAS 3.1, and not in 3.0', async function () {
+    const spec = (version, schema) => {
+        return Object.assign(withComponents(respond(schema), { Name: str }), { openapi: version });
+      },
+      property = { type: 'object', properties: { name: { $ref: '#/components/schemas/Name', minLength: 5 },
+        label: { $ref: '#/components/schemas/Name', description: 'an annotation checks nothing', 'x-since': '2' } } },
+      v31 = await embedded(spec('3.1.0', property)),
+      v30 = await embedded(spec('3.0.0', property)),
+      top = await embedded(spec('3.1.0', { $ref: '#/components/schemas/Name', minLength: 5 }));
+
+    expect(v31.properties.label).to.eql({ $ref: '#/definitions/components~1schemas~1Name' });
+    expect([{ name: 'abcde' }, { name: 'a' }].map(validator().compile(v31))).to.eql([true, false]);
+    expect(validator().validate(v30, { name: 'a' })).to.equal(true);
+    // At the top, the type stays visible for a header check.
+    expect(top.type).to.equal('string');
+    expect(['abcde', 'a'].map(validator().compile(top))).to.eql([true, false]);
+  });
+
+  it('should read a $ref\'d path item and a webhook as written, on a SchemaPack\'s later conversions too',
+    function (done) {
+      const { SchemaPack } = require('../../lib/schemapack.js'),
+        operation = () => {
+          return { responses: { 200: { description: 'ok', content: { 'application/json': {
+            schema: { type: 'object', properties: { pet: { $ref: '#/components/schemas/Pet' } } } } } } } };
+        },
+        spec = { openapi: '3.1.0', info: { title: 'T', version: '1' },
+          components: { schemas: { Pet: { oneOf: [{ type: 'object', required: ['bark'], properties: { bark: str } },
+            { type: 'object', required: ['meow'], properties: { meow: str } }] } },
+          pathItems: { Pets: { get: operation() } } },
+          paths: { '/pets': { $ref: '#/components/pathItems/Pets' } }, webhooks: { petEvent: { post: operation() } } },
+        options = { generateContractTests: true, includeWebhooks: true },
+        pack = new SchemaPack({ type: 'json', data: spec }, options, 'v2'),
+        // Whether each request's schema accepts the second branch, which example generation drops.
+        accepts = (result) => {
+          return collectRequestItems(result.output[0].data.item).map((item) => {
+            return validator().validate(embeddedResponseSchemas(item)['200'], { pet: { meow: 'm' } });
+          });
+        };
+
+      pack.convertV2((err, first) => {
+        pack.convertV2((secondErr, second) => {
+          expect([err, secondErr]).to.eql([null, null]);
+          expect(accepts(first)).to.eql([true, true]);
+          expect(accepts(second)).to.eql([true, true]);
+          done();
+        });
+      });
+    });
 
   it('should leave out what isn\'t a schema, a $ref it can\'t find, and $id', async function () {
     const schema = await embedded(respond({ $id: 'https://example.com/pet', type: 'object',
