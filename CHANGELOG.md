@@ -2,6 +2,59 @@
 
 ## [Unreleased]
 
+## [v6.4.6] - 2026-12-02
+
+### Fixed
+
+-   Fixed array schemas with `minItems: 0` being faked with up to 20 items instead of the default 2 used when `minItems` is missing. Nested arrays with `minItems: 0` could otherwise grow the generated collection beyond the size that can be processed.
+
+## [v6.4.5] - 2026-11-23
+
+### Added
+
+-   Added `getSpecValidationErrorMessage(code, meta, expectedVersion)` and `SPEC_VALIDATION_ERROR_CODES` exports, which return the user-facing message for a specification validation error code. They can also be imported without loading the converter from `openapi-to-postmanv2/lib/common/specValidationErrors`, which ships with its own type declarations.
+
+## [v6.4.4] - 2026-11-19
+
+## [v6.4.3] - 2026-11-10
+
+### Added
+
+-   Added support for multiple servers in v2 collection generation and syncing. Every unique root, path-level and operation-level server is added as a `baseUrl`, `baseUrl1`, … collection variable, and each request uses the variable of its effective server (operation > path > root).
+-   Added `code` and `meta` to bundle results, validation results and errors for known specification authoring errors (e.g. `SPEC_VERSION_MISMATCH`, `SPEC_INFO_MISSING`, `SPEC_DUPLICATE_COMPONENT_NAME`), so consumers can show specific messages. Existing error names, messages and result shapes are unchanged.
+
+### Changed
+
+-   A root file that parses to `null` (e.g. only comments or `~`) now fails bundling with a `ParseError` (code `SPEC_EMPTY`) instead of a generic error.
+-   Duplicate sanitised component names in a Swagger 2.0 specification are now reported as a `UserError` (code `SPEC_DUPLICATE_COMPONENT_NAME`) instead of the raw `S2OError`, also when the specification fails schema validation as well.
+-   Conversion and sync now reject a specification whose `paths` is not an object (`SPEC_PATHS_INVALID`), or whose non-extension path keys all lack a leading `/` (`SPEC_NO_VALID_PATHS`). Such specs previously converted to unusable collections. `validate()` still accepts them, so they are still detected as OpenAPI. Specs with at least one path starting with `/` convert as before.
+
+### Fixed
+
+-   Fixed the extracted-type key of path keys with a query string or fragment (e.g. `/pets?limit=1`), which now leaves them out (`get/pets`) to match the generated request. The generated collection is unchanged. If a spec has both `/pets` and `/pets?limit=1` for the same method, both get the same key and the types of the later one are kept.
+
+### Fixed
+
+-   Fixed an issue where extracted types dropped `enum`, `pattern`, `minLength`, `maxLength`, `minimum` and `maximum` from primitive schemas (such as array items), and `additionalProperties` and `propertyNames` from object schemas.
+
+## [v6.4.2] - 2026-10-26
+
+### Fixed
+
+-   Fixed an issue where an operation-level server URL with a trailing slash produced a double slash (`//`) in the generated request URL and its extracted-type key.
+
+## [v6.4.1] - 2026-10-21
+
+## [v6.4.0] - 2026-10-07
+
+### Added
+
+-   Added support for OpenAPI 3.2 specifications (`query` and `additionalOperations` operations, `querystring` parameters, hierarchical tags, `itemSchema` streaming responses, response `summary`, `discriminator.defaultMapping` and OAuth 2.0 Device Authorization flow).
+
+### Fixed
+
+-   Fixed an issue where non-operation fields of a webhook Path Item (e.g. `summary`, `description`) were converted into requests by the v2 converter.
+
 ## [v6.3.3] - 2026-08-11
 
 ## [v6.3.2] - 2026-07-31
@@ -707,7 +760,21 @@ Newer releases follow the [Keep a Changelog](https://keepachangelog.com/en/1.0.0
 
 -   Base release
 
-[Unreleased]: https://github.com/postmanlabs/openapi-to-postman/compare/v6.3.3...HEAD
+[Unreleased]: https://github.com/postmanlabs/openapi-to-postman/compare/v6.4.6...HEAD
+
+[v6.4.6]: https://github.com/postmanlabs/openapi-to-postman/compare/v6.4.5...v6.4.6
+
+[v6.4.5]: https://github.com/postmanlabs/openapi-to-postman/compare/v6.4.4...v6.4.5
+
+[v6.4.4]: https://github.com/postmanlabs/openapi-to-postman/compare/v6.4.3...v6.4.4
+
+[v6.4.3]: https://github.com/postmanlabs/openapi-to-postman/compare/v6.4.2...v6.4.3
+
+[v6.4.2]: https://github.com/postmanlabs/openapi-to-postman/compare/v6.4.1...v6.4.2
+
+[v6.4.1]: https://github.com/postmanlabs/openapi-to-postman/compare/v6.4.0...v6.4.1
+
+[v6.4.0]: https://github.com/postmanlabs/openapi-to-postman/compare/v6.3.3...v6.4.0
 
 [v6.3.3]: https://github.com/postmanlabs/openapi-to-postman/compare/v6.3.2...v6.3.3
 

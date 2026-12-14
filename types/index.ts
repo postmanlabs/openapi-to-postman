@@ -19,11 +19,78 @@ export interface SpecificationInput {
 // Result Types
 // ============================================================================
 
+/**
+ * Codes for known specification authoring errors, attached to validation results and errors
+ */
+export type SpecValidationErrorCode =
+  | 'SPEC_EMPTY'
+  | 'SPEC_INVALID_FORMAT'
+  | 'SPEC_VERSION_MISSING'
+  | 'SPEC_VERSION_MISMATCH'
+  | 'SPEC_INFO_MISSING'
+  | 'SPEC_INFO_TITLE_MISSING'
+  | 'SPEC_INFO_VERSION_MISSING'
+  | 'SPEC_PATHS_MISSING'
+  | 'SPEC_PATHS_INVALID'
+  | 'SPEC_SWAGGER_VERSION_INVALID'
+  | 'SPEC_DUPLICATE_COMPONENT_NAME'
+  | 'SPEC_NO_VALID_PATHS';
+
+/**
+ * Additional details for a specification validation error code. Only some codes carry it:
+ * - SPEC_VERSION_MISSING: { expected }
+ * - SPEC_VERSION_MISMATCH: { expected, foundKey, found }
+ * - SPEC_DUPLICATE_COMPONENT_NAME: { kind, name }
+ * - SPEC_NO_VALID_PATHS: { reason, example }
+ */
+export type SpecValidationErrorMeta = Record<string, string>;
+
 // Base result fields
 interface BaseResult {
   result: boolean;
   reason?: string;
   error?: Error;
+  code?: SpecValidationErrorCode;
+  meta?: SpecValidationErrorMeta;
+}
+
+export interface ConversionIssue {
+
+  /**
+   * What went wrong: a dropped request, a body that breached the size ceiling, or a marker
+   * saying the issue list itself was capped.
+   */
+  type: 'REQUEST_GENERATION_FAILED' | 'BODY_TOO_LARGE' | 'ISSUE_LIMIT_REACHED';
+
+  /** Human readable explanation */
+  reason: string;
+
+  /** Path of the operation the issue belongs to */
+  path?: string;
+
+  /** Webhook name, when the issue belongs to a webhook rather than a path */
+  webhook?: string;
+
+  /** HTTP method of the operation */
+  method?: string;
+
+  /** Which part of the operation was affected */
+  in?: 'request' | 'response' | 'response~request';
+
+  /** Response code, for response bodies. Null when the body is not tied to a response. */
+  responseCode?: string | null;
+
+  /** Name of the saved example the body belongs to, when there is one */
+  exampleName?: string;
+
+  /** Media type of the affected body */
+  contentType?: string;
+
+  /** Length the generated body would have had, for BODY_TOO_LARGE */
+  generatedBodyLength?: number;
+
+  /** Ceiling that was breached, for BODY_TOO_LARGE */
+  maxBodyLength?: number;
 }
 
 export interface CollectionResult extends BaseResult {
@@ -31,6 +98,13 @@ export interface CollectionResult extends BaseResult {
   analytics?: Record<string, number>;
   extractedTypes?: Record<string, object>;
   name?: string;
+
+  /**
+   * Non-fatal problems encountered while generating the collection: requests that could not be
+   * generated and were left out, and bodies that were truncated for exceeding the size ceiling.
+   * Absent when the conversion had no such problems.
+   */
+  conversionIssues?: ConversionIssue[];
 }
 
 export interface BundleResult extends BaseResult {
@@ -65,7 +139,7 @@ export interface ValidationResult extends BaseResult {
 }
 
 export type Callback<T extends BaseResult = CollectionResult> = (
-  err: { message: string; name?: string } | null,
+  err: { message: string; name?: string; code?: SpecValidationErrorCode; meta?: SpecValidationErrorMeta } | null,
   result?: T
 ) => void;
 
