@@ -1,5 +1,6 @@
 const generateAuthForCollectionFromOpenAPI = require('./helpers/collection/generateAuthForCollectionFromOpenAPI.js');
 const utils = require('./utils.js');
+const { buildContractTestEvent } = require('./contractTests.js');
 
 const schemaFaker = require('../../assets/json-schema-faker.js'),
   _ = require('lodash'),
@@ -716,6 +717,21 @@ let QUERYPARAM = 'query',
       return decodeURIComponent(elem.replace(/~1/g, '/').replace(/~0/g, '~'));
     });
     return _getEscaped(specComponents, decoded);
+  },
+
+  /**
+   * A path's or webhook's path item as written, from the copy of the spec taken for contract tests, following
+   * a $ref to it as the converter does.
+   *
+   * @param {Object} context - Global context object
+   * @param {String} path - the path, or the webhook's name
+   * @returns {Object|undefined} the path item
+   */
+  contractSpecPathItem = (context, path) => {
+    const specComponents = context.contractSpecComponents,
+      pathItem = _.get(specComponents, [_.has(context, 'currentOperation.webhook') ? 'webhooks' : 'paths', path]);
+
+    return _.has(pathItem, '$ref') ? lookupSchemaInSpecComponents({ specComponents }, pathItem.$ref) : pathItem;
   },
 
   /**
@@ -3699,13 +3715,24 @@ module.exports = {
       request.headers = _.concat(request.headers, acceptHeader);
     }
 
+    // When opted in, attach a contract-test event (status-code, response-schema, response-header, missing-key
+    // and credential checks) to the generated item. The helpers are injected to keep contractTests.js free of a
+    // circular require.
+    const contractTestEvent = context.computedOptions.generateContractTests ?
+      buildContractTestEvent(context, operationItem, operationKey, { resolveSchema, resolvePathItemParams, request,
+        auth: request.auth || generateAuthForCollectionFromOpenAPI(context.openapi, context.openapi.security),
+        // The operation as written, from the copy taken before conversion rewrote the spec.
+        specOperation: getPathItemOperation(contractSpecPathItem(context, path), method,
+          isAdditionalOperation ? requestMethod : undefined),
+        lookupSchemaInSpecComponents }) : [];
+
     return {
-      request: {
+      request: Object.assign({
         name: requestName,
         request: Object.assign({}, request, {
           responses
         })
-      },
+      }, _.isEmpty(contractTestEvent) ? {} : { event: contractTestEvent }),
       collectionVariables,
       requestTypesObject
     };

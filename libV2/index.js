@@ -44,6 +44,12 @@ module.exports = {
     // Reset per-conversion issue accumulation (a SchemaPack can be converted more than once).
     context.conversionIssues = [];
 
+    // Contract tests check responses against the spec as written; resolving schemas below rewrites it in place.
+    // The copy is taken once: a later conversion of the same SchemaPack would copy the rewritten spec.
+    if (context.computedOptions.generateContractTests && !context.contractSpecComponents) {
+      context.contractSpecComponents = _.cloneDeep(context.specComponents);
+    }
+
     /**
      * Start generating the Bare bone tree that should exist for the schema
      */
