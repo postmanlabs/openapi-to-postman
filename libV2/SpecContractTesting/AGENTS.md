@@ -144,15 +144,16 @@ request step. All checks are generated there:
 | Check | Passes when |
 |---|---|
 | `Contract \| Status code is declared in the API specification` | The status is declared: its own code, else its range (`2XX`), else `default`. Left out when the spec has `default` |
-| `Contract \| Response body matches the schema for status <code>` | The body matches that status's schema |
-| `Contract \| Response header "<name>" matches the spec` | One per header declared for that status: a required one is sent; any one sent matches its schema |
-| `Request \| Should reject without <in> param - <name>` | Once the request succeeded: sent again without that required query, header or body key, it gets 400-499 but not 401/403 |
+| `Contract \| Response body matches the schema for status <code>` | The body matches that status's schema, as the spec writes it (`$ref`s go into `definitions`; under `allOf`, a value must match every part). Checked only when the response is JSON or has no `Content-Type` |
+| `Contract \| Response header "<name>" matches the spec` | One per header the spec marks required for that status: it's sent and matches its schema. Optional headers aren't checked |
+| `Request \| Should reject without <in> param - <name>` | Once the request succeeded: sent again without that required query, header or body key (body keys at any depth the body sends), it gets 400-499 but not 401/403. A key that carries the credential gets the credential checks instead |
 | `Request \| Should reject without credentials` | Once the request succeeded: sent again without its credentials, it gets 401/403 |
 | `Request \| Should reject invalid credentials` | Once the request succeeded: sent again with invalid ones (`Bearer invalid`, basic `invalid:invalid`, `invalid`), it gets 401/403 |
 
 The re-sends copy `pm.request` as it was sent, without `Content-Length`, `Host` and `Postman-Token`, and go one at a time, each after the previous response, once the rest of the script has run, so each response is reported next to its request. They're
 skipped when the request no longer sends what they change, and don't run on a 404 step (not a 2xx). Deletes get
-none; operations the spec marks public (`security: []`) get no credential checks. Nothing is cleaned up when a
+none; operations the spec marks public (`security: []`), or whose security allows anonymous access (`{}`), get no
+credential checks. Nothing is cleaned up when a
 write is wrongly accepted. This module adjusts two things for `headers` the caller sends: a required header's
 missing-key check is dropped (`withoutCallerHeaderChecks`, via `missingKeyCheck`), since it's always sent, and
 credential headers, which replace the spec's auth, become what the credential checks remove or replace
