@@ -146,6 +146,7 @@ describe('generateContractTests option', function () {
         pm = {
           response: {
             code: 200,
+            headers: { get: () => { return 'application/json; charset=utf-8'; } },
             json: () => { return { id: 'p1', name: 42 }; },
             to: { have: { jsonSchema: () => {
               throw new Error('expected data to satisfy schema but found following errors: \n' +
@@ -282,7 +283,7 @@ describe('generateContractTests — status ranges, response headers, missing key
       components: {
         securitySchemes: { bearer: { type: 'http', scheme: 'bearer' },
           key: { type: 'apiKey', in: 'query', name: 'k' } },
-        headers: { RequestId: { schema: str } },
+        headers: { RequestId: { required: true, schema: str } },
         parameters: { Container: { name: 'containerId', in: 'query', required: true, schema: str, example: 'ws-1' } }
       },
       paths: {
@@ -303,7 +304,8 @@ describe('generateContractTests — status ranges, response headers, missing key
             responses: {
               201: { description: 'created', headers: {
                 Location: { required: true, schema: { type: 'string', format: 'uri' } },
-                'X-RateLimit-Remaining': { schema: { type: 'integer' } },
+                'X-RateLimit-Remaining': { required: true, schema: { type: 'integer' } },
+                'X-Trace': { schema: str },
                 'Content-Type': { schema: str }
               } },
               '4XX': { description: 'bad' },
@@ -394,29 +396,49 @@ describe('generateContractTests — status ranges, response headers, missing key
     expect(run(del, { code: 302 }).failed[declared]).to.match(/^302 is not one of \["2XX"\]/);
   });
 
-  it('should check every declared response header for the status that came back', function () {
-    const valid = run(post, { code: 201, headers: { location: 'https://api.example.com/pets/1',
-        'X-RateLimit-Remaining': '42' }, variantCodes: [400, 400, 400, 400] }),
-      wrong = run(post, { code: 201, headers: { Location: 'not a uri', 'X-RateLimit-Remaining': 'abc' },
-        variantCodes: [400, 400, 400, 400] }),
-      absent = run(post, { code: 201, variantCodes: [400, 400, 400, 400] });
+  it('should check the body against the JSON schema only when the response is JSON', function () {
+    const body = 'Contract | Response body matches the schema for status 204',
+      checked = (headers) => {
+        const outcome = run(del, { code: 204, headers });
 
-    // Content-Type under `headers` is ignored, as OpenAPI says; a $ref header is resolved.
-    expect(post).to.not.include(header('Content-Type'));
-    expect(post).to.include('if (declaredStatus === 201) {')
-      .and.include('else if (declaredStatus === undefined) {\n    checkResponseHeader(' +
-        '"Contract | Response header \\"X-Request-Id\\" matches the spec", "X-Request-Id", false, {"type":"string"});');
-    expect(valid.passed).to.include.members([header('Location'), header('X-RateLimit-Remaining')]);
-    expect(wrong.failed[header('Location')]).to.match(/^Location: "not a uri": .* match format "uri"/);
-    expect(wrong.failed[header('X-RateLimit-Remaining')]).to.match(/^X-RateLimit-Remaining: "abc": .* be integer/);
-    // Only a required header fails when it isn't sent.
-    expect(absent.failed[header('Location')]).to.match(/^Location is required but missing/);
-    expect(absent.passed).to.include(header('X-RateLimit-Remaining'));
-    // A declared 4XX has no headers: the default's aren't checked for it.
-    expect(_.keys(run(post, { code: 400 }).failed).concat(run(post, { code: 400 }).passed))
-      .to.not.include(header('X-Request-Id'));
-    expect(run(post, { code: 500 }).passed).to.include(header('X-Request-Id'));
+        return _.keys(outcome.failed).concat(outcome.passed).includes(body);
+      };
+
+    expect(checked({ 'Content-Type': 'application/json; charset=utf-8' })).to.equal(true);
+    expect(checked({ 'content-type': 'application/problem+json' })).to.equal(true);
+    expect(checked({})).to.equal(true);
+    expect(checked({ 'Content-Type': 'application/xml' })).to.equal(false);
+    expect(checked({ 'Content-Type': 'text/plain' })).to.equal(false);
   });
+
+  it('should check each required response header for the status that came back, and no optional one',
+    function () {
+      const codes = [400, 400, 400, 400],
+        valid = run(post, { code: 201, variantCodes: codes,
+          headers: { location: 'https://api.example.com/pets/1', 'X-RateLimit-Remaining': '42' } }),
+        wrong = run(post, { code: 201, variantCodes: codes,
+          headers: { Location: 'not a uri', 'X-RateLimit-Remaining': 'abc', 'X-Trace': 42 } }),
+        absent = run(post, { code: 201, variantCodes: codes }),
+        checked = (outcome) => { return _.keys(outcome.failed).concat(outcome.passed); };
+
+      // Optional headers and Content-Type (ignored, as OpenAPI says) get no check; a $ref header is resolved.
+      expect(post).to.not.include(header('X-Trace'));
+      expect(post).to.not.include(header('Content-Type'));
+      expect(post).to.include('if (declaredStatus === 201) {')
+        .and.include('else if (declaredStatus === undefined) {\n    checkResponseHeader(' +
+          '"Contract | Response header \\"X-Request-Id\\" matches the spec", "X-Request-Id", {"type":"string"});');
+      // "42" is read as an integer.
+      expect(valid.passed).to.include.members([header('Location'), header('X-RateLimit-Remaining')]);
+      expect(wrong.failed[header('Location')]).to.match(/^Location: "not a uri": .* match format "uri"/);
+      expect(wrong.failed[header('X-RateLimit-Remaining')]).to.match(/^X-RateLimit-Remaining: "abc": .* be integer/);
+      expect(checked(wrong)).to.not.include(header('X-Trace'));
+      expect(absent.failed[header('Location')]).to.match(/^Location is required but missing/);
+      expect(absent.failed[header('X-RateLimit-Remaining')]).to.match(/^X-RateLimit-Remaining is required but missing/);
+      // A declared 4XX has no headers: the default's aren't checked for it.
+      expect(checked(run(post, { code: 400 }))).to.not.include(header('X-Request-Id'));
+      expect(run(post, { code: 500 }).failed[header('X-Request-Id')]).to.match(/^X-Request-Id is required but missing/);
+      expect(run(post, { code: 500, headers: { 'X-Request-Id': 'r-1' } }).passed).to.include(header('X-Request-Id'));
+    });
 
   it('should list each required query, header and body key the request sends, and none for a delete', function () {
     // A $ref parameter is resolved; optional ones, fields the example doesn't send (`missing`), objects it
@@ -431,6 +453,28 @@ describe('generateContractTests — status ranges, response headers, missing key
         '{"in":"body","path":["owner","accountId"]});'
     ]);
     expect(del).to.not.include('checkMissingKey(');
+  });
+
+  it('should check required body keys at any depth the body sends', function (done) {
+    const nested = (depth) => {
+        return depth ? { type: 'object', required: ['n'], properties: { n: nested(depth - 1) } } :
+          { type: 'object', required: ['leaf'], properties: { leaf: str } };
+      },
+      example = (depth) => { return depth ? { n: example(depth - 1) } : { leaf: 'x' }; },
+      deepSpec = { openapi: '3.0.0', info: { title: 'Deep', version: '1' }, paths: { '/a': { post: {
+        requestBody: { content: { 'application/json': { schema: nested(6), example: example(6) } } },
+        responses: { 201: { description: 'ok' } } } } } };
+
+    Converter.convertV2WithTypes({ type: 'json', data: deepSpec }, { generateContractTests: true,
+      parametersResolution: 'Example' }, (err, result) => {
+      const exec = getContractTestEvent(collectRequestItems(result.output[0].data.item)[0]).script.exec.join('\n'),
+        paths = (exec.match(/"path":\[[^\]]*\]/g) || []).map((match) => { return JSON.parse(match.slice(7)); });
+
+      expect(err).to.be.null;
+      expect(paths).to.have.lengthOf(7);
+      expect(_.last(paths)).to.eql(['n', 'n', 'n', 'n', 'n', 'n', 'leaf']);
+      done();
+    });
   });
 
   it('should send the request again without each key once it succeeded, expecting a 4xx but not 401/403',
@@ -475,6 +519,61 @@ describe('generateContractTests — status ranges, response headers, missing key
     expect(lines(del)).to.eql([]);
   });
 
+  it('should leave a credential that is also a required parameter to the credential checks', function (done) {
+    const keyed = (location, name) => {
+      return { openapi: '3.0.0', info: { title: 'Keys', version: '1' }, security: [{ key: [] }],
+        components: { securitySchemes: { key: { type: 'apiKey', in: location, name } } },
+        paths: { '/me': { get: { parameters: [{ name: name.toLowerCase(), in: location, required: true, schema: str,
+          example: 'k' }, { name: 'q', in: 'query', required: true, schema: str, example: 'x' }],
+        responses: { 200: { description: 'ok' } } } } } };
+    };
+
+    Promise.all([keyed('header', 'X-Api-Key'), keyed('query', 'api_key')].map((spec) => {
+      return new Promise((resolve) => {
+        Converter.convertV2({ type: 'json', data: spec }, { generateContractTests: true }, (err, result) => {
+          const exec = getContractTestEvent(collectRequestItems(result.output[0].data.item)[0]).script.exec;
+
+          resolve(exec.filter((line) => { return (/^ {4}check(MissingKey|Credentials)\(/).test(line); })
+            .map((line) => { return line.trim().split('(')[0] + ' ' + (line.match(/"name":"([^"]+)"/) || [])[1]; }));
+        });
+      });
+    })).then(([header, query]) => {
+      // Header names match case-insensitively; the other required key keeps its check.
+      expect(header).to.eql(['checkMissingKey q', 'checkCredentials X-Api-Key', 'checkCredentials X-Api-Key']);
+      expect(query).to.eql(['checkMissingKey q', 'checkCredentials api_key', 'checkCredentials api_key']);
+      done();
+    }).catch(done);
+  });
+
+  it('should not check credentials when the security allows anonymous access', function (done) {
+    const bearer = { components: { securitySchemes: { bearer: { type: 'http', scheme: 'bearer' } } } },
+      specWith = (rootSecurity, operationSecurity) => {
+        return Object.assign({ openapi: '3.0.0', info: { title: 'Anon', version: '1' }, security: rootSecurity,
+          paths: { '/me': { get: _.omitBy({ security: operationSecurity, responses: { 200: { description: 'ok' } } },
+            _.isUndefined) } } }, bearer);
+      },
+      // [top-level security, operation security, credential checks expected]
+      cases = [[[{ bearer: [] }], undefined, 2], [[{ bearer: [] }, {}], undefined, 0],
+        [[{}, { bearer: [] }], undefined, 0], [undefined, [{ bearer: [] }, {}], 0],
+        [[{ bearer: [] }, {}], [{ bearer: [] }], 2]];
+
+    Promise.all(cases.map(([rootSecurity, operationSecurity]) => {
+      return new Promise((resolve) => {
+        Converter.convertV2({ type: 'json', data: specWith(rootSecurity, operationSecurity) },
+          { generateContractTests: true }, (err, result) => {
+            const item = collectRequestItems(result.output[0].data.item)[0],
+              exec = getContractTestEvent(item).script.exec.join('\n');
+
+            resolve((exec.match(/^ {4}checkCredentials\(/gm) || []).length);
+          });
+      });
+    })).then((counts) => {
+      // The operation's own security wins over the top-level one.
+      expect(counts).to.eql(_.map(cases, 2));
+      done();
+    }).catch(done);
+  });
+
   it('should send the request again without its credentials and with invalid ones, expecting 401/403', function () {
     const names = ['Request | Should reject without credentials', 'Request | Should reject invalid credentials'],
       bearer = run(me, { code: 200, variantCodes: [401, 200] }),
@@ -515,5 +614,132 @@ describe('generateContractTests — status ranges, response headers, missing key
     responses.shift()();
     expect(outcome.passed).to.include.members(['Request | Should reject without credentials',
       'Request | Should reject invalid credentials']);
+  });
+});
+
+describe('generateContractTests — response schemas are built from the spec as written', function () {
+  const str = { type: 'string' },
+    validator = () => { return new Ajv({ allErrors: true, strict: false, logger: false }); },
+    // The schema the contract test embeds for one response status.
+    embedded = (spec, status = '200', convert = 'convertV2') => {
+      return new Promise((resolve, reject) => {
+        const input = { type: 'json', data: _.cloneDeep(spec) };
+
+        Converter[convert](input, { generateContractTests: true }, (err, result) => {
+          if (err) { return reject(err); }
+          resolve(embeddedResponseSchemas(collectRequestItems(result.output[0].data.item)[0])[status]);
+        });
+      });
+    },
+    respond = (schema) => {
+      return { openapi: '3.0.0', info: { title: 'T', version: '1' }, paths: { '/pets': { get: { responses: {
+        200: { description: 'ok', content: { 'application/json': { schema } } } } } } } };
+    },
+    withComponents = (spec, schemas) => { return _.set(spec, 'components.schemas', schemas); };
+
+  it('should keep the keywords beside a oneOf/anyOf', async function () {
+    const schema = await embedded(respond({ type: 'object', required: ['id'], properties: { id: str },
+        anyOf: [{ properties: { kind: { enum: ['dog'] } } }, { properties: { kind: { enum: ['cat'] } } }] })),
+      ajv = validator();
+
+    expect(schema).to.include.keys('required', 'properties', 'anyOf');
+    expect(ajv.validate(schema, { id: '1', kind: 'cat' })).to.equal(true);
+    expect(ajv.validate(schema, { kind: 'cat' })).to.equal(false);
+  });
+
+  it('should keep every branch of a $ref\'d oneOf, though example generation keeps only the first', async function () {
+    const spec = withComponents(respond({ $ref: '#/components/schemas/Pet' }), {
+      Pet: { type: 'object', properties: { kind: { oneOf: [{ enum: ['dog'] }, { enum: ['cat'] }] } } } });
+
+    for (const convert of ['convertV2', 'convertV2WithTypes']) {
+      const schema = await embedded(spec, '200', convert);
+
+      expect(validator().validate(schema, { kind: 'cat' }), convert).to.equal(true);
+      expect(validator().validate(schema, { kind: 'cow' }), convert).to.equal(false);
+    }
+  });
+
+  it('should include each referenced schema once, and allow a schema that refers to itself', async function () {
+    const node = { type: 'object', required: ['name'], properties: { name: str,
+        children: { type: 'array', items: { $ref: '#/components/schemas/Node' } } } },
+      schema = await embedded(withComponents(respond({ type: 'array', items: { $ref: '#/components/schemas/Node' } }),
+        { Node: node })),
+      ajv = validator();
+
+    expect(_.keys(schema.definitions)).to.eql(['components/schemas/Node']);
+    expect(ajv.validate(schema, [{ name: 'a', children: [{ name: 'b', children: [] }] }])).to.equal(true);
+    expect(ajv.validate(schema, [{ name: 'a', children: [{ children: [] }] }])).to.equal(false);
+  });
+
+  it('should leave out writeOnly properties and their required entries, inline or through a $ref', async function () {
+    const schema = await embedded(withComponents(respond({ type: 'object', required: ['name', 'password', 'pin'],
+      properties: { name: str, password: { type: 'string', writeOnly: true },
+        pin: { $ref: '#/components/schemas/Pin' } } }),
+    { Pin: { type: 'string', writeOnly: true } }));
+
+    expect(schema.required).to.eql(['name']);
+    expect(_.keys(schema.properties)).to.eql(['name']);
+    expect(validator().validate(schema, { name: 'n' })).to.equal(true);
+  });
+
+  it('should follow $refs into paths, as a bundled multi-file spec has, and $ref\'d responses and headers',
+    async function () {
+      const spec = respond({ type: 'object', required: ['id'], properties: { id: str,
+        kind: { oneOf: [{ enum: ['dog'] }, { enum: ['cat'] }] } } });
+
+      // The bundler inlines a schema at its first use, and points later uses at it.
+      spec.paths['/owners'] = { get: { responses: { 200: { $ref: '#/components/responses/Owner' } } } };
+      _.set(spec, 'components.responses.Owner', { description: 'ok',
+        headers: { 'X-Id': { $ref: '#/components/headers/Id' } },
+        content: { 'application/json': {
+          schema: { $ref: '#/paths/~1pets/get/responses/200/content/application~1json/schema' } } } });
+      _.set(spec, 'components.headers.Id', { required: true, schema: { $ref: '#/components/schemas/Id' } });
+      _.set(spec, 'components.schemas.Id', { type: 'string', format: 'uuid' });
+
+      const result = await new Promise((resolve) => {
+          Converter.convertV2({ type: 'json', data: spec }, { generateContractTests: true }, (err, res) => {
+            return err ? resolve(null) : resolve(res);
+          });
+        }),
+        owners = getContractTestEvent(_.find(collectRequestItems(result.output[0].data.item), (item) => {
+          return item.request.url.path.join('/') === 'owners';
+        })).script.exec.join('\n'),
+        schema = JSON.parse(owners.split('\n').find((l) => { return l.startsWith('var responseSchemas = '); })
+          .replace('var responseSchemas = ', '').replace(/;$/, ''))['200'];
+
+      expect(validator().validate(schema, { id: '1', kind: 'cat' })).to.equal(true);
+      expect(validator().validate(schema, { kind: 'cat' })).to.equal(false);
+      expect(owners).to.include('checkResponseHeader("Contract | Response header \\"X-Id\\" matches the spec", ' +
+        '"X-Id", {"type":"string","format":"uuid"});');
+    });
+
+  it('should follow a $ref at the top, so a header check still reads its type', async function () {
+    const schema = await embedded(withComponents(respond({ $ref: '#/components/schemas/Count' }),
+      { Count: { type: 'integer', minimum: 0 }, Loop: { $ref: '#/components/schemas/Loop' } }));
+
+    expect(schema).to.eql({ type: 'integer', minimum: 0 });
+    expect(await embedded(withComponents(respond({ $ref: '#/components/schemas/Loop' }),
+      { Loop: { $ref: '#/components/schemas/Loop' } }))).to.eql({});
+  });
+
+  it('should turn OAS 3.0 boolean exclusive bounds into draft-07 numeric ones, and keep 3.1 ones', async function () {
+    const schema = await embedded(respond({ type: 'number', minimum: 0, exclusiveMinimum: true, maximum: 10,
+        exclusiveMaximum: false })),
+      numeric = await embedded(Object.assign(respond({ type: 'number', exclusiveMinimum: 0 }), { openapi: '3.1.0' })),
+      check = validator().compile(schema);
+
+    expect(schema).to.eql({ type: 'number', exclusiveMinimum: 0, maximum: 10 });
+    expect([0, 0.5, 10, 11].map(check)).to.eql([false, true, true, false]);
+    expect(numeric).to.eql({ type: 'number', exclusiveMinimum: 0 });
+  });
+
+  it('should leave out what isn\'t a schema, a $ref it can\'t find, and $id', async function () {
+    const schema = await embedded(respond({ $id: 'https://example.com/pet', type: 'object',
+      properties: { name: str, broken: null, owner: { $ref: '#/components/schemas/Missing' } } }));
+
+    expect(schema).to.not.have.property('$id');
+    expect(_.keys(schema.properties)).to.eql(['name', 'owner']);
+    expect(schema.definitions['components/schemas/Missing']).to.eql({});
+    expect(validator().compile(schema)).to.be.a('function');
   });
 });

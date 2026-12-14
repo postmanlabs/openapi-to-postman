@@ -86,14 +86,11 @@ const _ = require('lodash'),
     }
     else {
       // No `type` to extend (e.g. a bare composite / enum). Wrap the whole node in an anyOf that also
-      // permits null. Move the node's own keys into an inner copy, then replace them with the wrapper.
-      const inner = {};
+      // permits null. The node is changed in place, since its parent holds it: its keys move into a copy
+      // (`anyOf: [node, ...]` would contain itself, and keys left beside the anyOf would still reject null).
+      const inner = { ...node };
 
-      Object.keys(node).forEach((key) => {
-        inner[key] = node[key];
-        delete node[key];
-      });
-
+      Object.keys(inner).forEach((key) => { delete node[key]; });
       node.anyOf = [inner, { type: 'null' }];
     }
   },
@@ -133,6 +130,18 @@ const _ = require('lodash'),
     if (typeof node.format === 'string' && !STANDARD_JSON_SCHEMA_FORMATS.has(node.format)) {
       delete node.format;
     }
+
+    // OAS 3.0 marks a minimum/maximum exclusive with a boolean, which the sandbox's draft-07 Ajv rejects: it wants
+    // the bound itself, as OAS 3.1 writes it. A numeric bound is left as it is.
+    [['exclusiveMinimum', 'minimum'], ['exclusiveMaximum', 'maximum']].forEach(([exclusive, bound]) => {
+      if (node[exclusive] === true && typeof node[bound] === 'number') {
+        node[exclusive] = node[bound];
+        delete node[bound];
+      }
+      else if (typeof node[exclusive] === 'boolean') {
+        delete node[exclusive];
+      }
+    });
 
     // Recurse into schema-bearing positions only.
     if (_.isObject(node.properties)) {
@@ -178,25 +187,102 @@ const _ = require('lodash'),
     return node;
   },
 
+  // Keywords whose value is a schema or a list of schemas, or a map of schemas: the only ones validationSchema follows.
+  SUBSCHEMA_KEYWORDS = ['items', 'additionalItems', 'additionalProperties', 'not', 'contains', 'propertyNames', 'if',
+    'then', 'else', 'allOf', 'anyOf', 'oneOf', 'prefixItems'],
+  SUBSCHEMA_MAP_KEYWORDS = ['properties', 'patternProperties'],
+
   /**
-   * Script lines checking the response headers the spec declares for the status that came back: one check per
-   * header, with its test name written out. A required header must be sent; any declared header that's sent
-   * must match its schema (header values are text, so numbers, booleans and comma-separated arrays are parsed
-   * first). An optional header that isn't sent passes.
+   * The schema a response body or header is checked against, built from the spec as written: the converter's
+   * resolution is made for examples, and keeps only the first branch of a oneOf/anyOf and nothing beside it.
+   * Every keyword is kept. A $ref at the top is followed; below it, each schema a $ref points to is copied once
+   * into a `definitions` map that the $refs then point to, so a schema referenced many times, or by itself, is
+   * included only once. A $ref that can't be
+   * found becomes {}, which accepts anything. A value that isn't a schema where one is expected (`nullProp: null`)
+   * is left out, as the converter does. writeOnly properties are never sent in a response, so they're left out,
+   * along with their `required` entries.
    *
-   * @param {Object} headersByStatus - status code or range (`201`, `2XX`) | 'default' -> [{ name, required, schema }]
+   * @param {*} schema - a schema from the spec, or a boolean schema
+   * @param {Function} lookup - $ref -> what it points to in the spec, or undefined
+   * @returns {*} a sanitized copy: the spec's own objects are never changed
+   */
+  validationSchema = (schema, lookup) => {
+    const definitions = {},
+      isSchema = (value) => { return _.isPlainObject(value) || _.isBoolean(value); },
+      // A schema, following its $ref, and a $ref that points to another one.
+      target = (node, seenRefs = []) => {
+        return _.has(node, '$ref') && !seenRefs.includes(node.$ref) ?
+          target(lookup(node.$ref), seenRefs.concat(node.$ref)) : node;
+      },
+      // `#/components/schemas/Pet` -> `#/definitions/components~1schemas~1Pet`, copying what it points to once.
+      define = (ref) => {
+        const key = String(ref).replace(/^#\//, '');
+
+        if (!_.has(definitions, key)) {
+          const found = lookup(ref);
+
+          // Set first, so a $ref back to it while copying finds it.
+          definitions[key] = {};
+          definitions[key] = found === undefined ? {} : sanitizeContractSchema(copy(found));
+        }
+
+        return '#/definitions/' + key.replace(/~/g, '~0').replace(/\//g, '~1');
+      },
+      copy = (node) => {
+        if (!_.isPlainObject(node)) {
+          return _.cloneDeep(node);
+        }
+        if (_.has(node, '$ref')) {
+          return { $ref: define(node.$ref) };
+        }
+
+        // $id and $schema would change how the $refs above are resolved.
+        const result = _.omitBy(_.mapValues(_.omit(node, ['$id', '$schema']), (value, key) => {
+            if (SUBSCHEMA_KEYWORDS.includes(key)) {
+              return _.isArray(value) ? value.filter(isSchema).map(copy) : (isSchema(value) ? copy(value) : undefined);
+            }
+            if (SUBSCHEMA_MAP_KEYWORDS.includes(key)) {
+              return _.isPlainObject(value) ? _.mapValues(_.pickBy(value, isSchema), copy) : undefined;
+            }
+
+            return _.cloneDeep(value);
+          }), _.isUndefined),
+          writeOnly = _.keys(_.pickBy(node.properties, (property) => { return _.get(target(property), 'writeOnly'); }));
+
+        if (writeOnly.length) {
+          result.properties = _.omit(result.properties, writeOnly);
+          if (_.isArray(result.required)) {
+            result.required = _.difference(result.required, writeOnly);
+          }
+        }
+
+        return result;
+      },
+      top = target(schema),
+      // Its type stays visible at the top, where the header check reads it. A $ref that can't be followed is {}.
+      root = sanitizeContractSchema(copy(_.isUndefined(top) || _.has(top, '$ref') ? {} : top));
+
+    return _.isEmpty(definitions) ? root : Object.assign(root, { definitions });
+  },
+
+  /**
+   * Script lines checking the required response headers the spec declares for the status that came back: one
+   * check per header, with its test name written out. Each must be sent and match its schema (header values are
+   * text, so numbers, booleans and comma-separated arrays are parsed first). Optional headers aren't checked.
+   *
+   * @param {Object} headersByStatus - status code or range (`201`, `2XX`) | 'default' -> [{ name, schema }]
    * @returns {string[]} exec lines, or none when no response declares headers
    */
-  buildHeaderExec = (headersByStatus) => {
+  requiredHeaderChecks = (headersByStatus) => {
     const codes = _.without(Object.keys(headersByStatus), 'default'),
       calls = (status, indent) => {
-        return headersByStatus[status].map(({ name, required, schema }) => {
+        return headersByStatus[status].map(({ name, schema }) => {
           return `${indent}checkResponseHeader(` +
             `${JSON.stringify(`Contract | Response header "${name}" matches the spec`)}, ` +
-            `${JSON.stringify(name)}, ${required}, ${JSON.stringify(schema)});`;
+            `${JSON.stringify(name)}, ${JSON.stringify(schema)});`;
         });
       },
-      // One branch per declared status (`201`, `2XX`) or `default` that declares headers.
+      // One branch per declared status (`201`, `2XX`) or `default` that requires headers.
       branches = _.flatMap(codes.concat(headersByStatus.default ? ['default'] : []), (status, index) => {
         const declared = status === 'default' ? 'undefined' : JSON.stringify(/^\d+$/.test(status) ? Number(status) : status);
 
@@ -207,8 +293,7 @@ const _ = require('lodash'),
 
     return [].concat([
       '',
-      '// Response headers the spec declares for this status: a required one must be sent, and any one sent',
-      '// must match its schema.',
+      '// Required response headers for this status: each must be sent and match its schema.',
       '(function () {',
       '  // Header values are text: read numbers, booleans and comma-separated arrays as their schema types.',
       '  function valueFor (text, schema) {',
@@ -225,15 +310,11 @@ const _ = require('lodash'),
       '    return text;',
       '  }',
       '',
-      '  function checkResponseHeader (testName, header, required, schema) {',
+      '  function checkResponseHeader (testName, header, schema) {',
       '    pm.test(testName, function () {',
       '      var value = pm.response.headers.get(header);',
       '',
-      '      if (value === undefined) {',
-      '        if (required) { pm.expect.fail(header + " is required but missing"); }',
-      '',
-      '        return;',
-      '      }',
+      '      if (value === undefined) { pm.expect.fail(header + " is required but missing"); }',
       '      pm.expect(valueFor(value, schema), header + ": " + JSON.stringify(value)).to.have.jsonSchema(schema);',
       '    });',
       '  }',
@@ -254,8 +335,8 @@ const _ = require('lodash'),
    * @param {Function} resolveSchema - schemaUtils.resolveSchema
    * @returns {Object[]} { in: query|header, name } or { in: 'body', path: [field, ...] }
    */
-  missingKeysFor = (context, operation, params, request, resolveSchema) => {
-    const sends = (entries, name, ignoreCase) => {
+  requiredKeysSent = (context, operation, params, request, resolveSchema) => {
+    const hasEntry = (entries, name, ignoreCase) => {
         return _.some(entries, (entry) => {
           return !entry.disabled && (ignoreCase ? _.toLower(entry.key) === _.toLower(name) : entry.key === name);
         });
@@ -266,22 +347,23 @@ const _ = require('lodash'),
       content = _.get(requestBody, 'content'),
       bodySchema = body.mode === 'raw' ? pickJsonSchema(content) : _.get(content, [FORM_TYPES[body.mode], 'schema']),
       json = body.mode === 'raw' ? _.attempt(JSON.parse, body.raw) : undefined,
-      // `required` paths of an object schema and of its nested objects, `allOf` parts merged.
-      requiredPaths = (schema, parent = [], depth = 0) => {
+      // `required` paths of an object schema and of the nested objects the body sends, `allOf` parts merged.
+      // Following the body, which is finite, bounds this at any depth.
+      requiredPaths = (schema, parent = []) => {
         const parts = _.compact([schema].concat(_.get(schema, 'allOf', [])));
 
-        if (depth > 4 || _.some(parts, (part) => { return part.type === 'array' || part.items; })) { return []; }
+        if (_.some(parts, (part) => { return part.type === 'array' || part.items; })) { return []; }
 
         return _.uniqWith(_.flatMap(parts, (part) => {
           return _.map(part.required, (name) => { return parent.concat(name); })
             .concat(body.mode !== 'raw' ? [] : _.flatMap(part.properties, (child, name) => {
-              return child && (child.type === 'object' || child.properties || child.allOf) ?
-                requiredPaths(child, parent.concat(name), depth + 1) : [];
+              return child && (child.type === 'object' || child.properties || child.allOf) &&
+                _.isPlainObject(_.get(json, parent.concat(name))) ? requiredPaths(child, parent.concat(name)) : [];
             }));
         }), _.isEqual);
       },
-      sendsField = (path) => {
-        if (body.mode !== 'raw') { return path.length === 1 && sends(body[body.mode], path[0]); }
+      bodyHasField = (path) => {
+        if (body.mode !== 'raw') { return path.length === 1 && hasEntry(body[body.mode], path[0]); }
         const parent = path.length > 1 ? _.get(json, path.slice(0, -1)) : json;
 
         return _.isPlainObject(parent) && _.has(parent, _.last(path));
@@ -297,26 +379,29 @@ const _ = require('lodash'),
     }
 
     return _.filter(params, (param) => {
-      return _.get(param, 'required') && ((param.in === 'query' && sends(_.get(request, 'params.queryParams'),
-        param.name)) || (param.in === 'header' && sends(request.headers, param.name, true)));
+      return _.get(param, 'required') && ((param.in === 'query' && hasEntry(_.get(request, 'params.queryParams'),
+        param.name)) || (param.in === 'header' && hasEntry(request.headers, param.name, true)));
     }).map((param) => { return { in: param.in, name: param.name }; })
-      .concat(requiredPaths(schema).filter(sendsField).map((path) => { return { in: 'body', path }; }));
+      .concat(requiredPaths(schema).filter(bodyHasField).map((path) => { return { in: 'body', path }; }));
   },
 
   /**
    * Where a request's credentials go, from the auth the converter gives it: an API key's header or query
-   * parameter, else the `Authorization` header. None without auth, or for an operation the spec marks public
-   * (`security: []`), which still inherits the collection's auth.
+   * parameter, else the `Authorization` header. None without auth, for an operation the spec marks public
+   * (`security: []`), which still inherits the collection's auth, or when its security allows anonymous access
+   * (an empty alternative, `{}`).
    *
    * @param {Object} operation - the OpenAPI operation
    * @param {Object} auth - Postman auth the request sends: its own, else the collection's
+   * @param {Object[]} [rootSecurity] - the spec's top-level `security`, which applies when the operation has none
    * @returns {Object[]} { in: header|query, name }
    */
-  credentialsFor = (operation, auth) => {
+  credentialLocations = (operation, auth, rootSecurity) => {
     const type = _.get(auth, 'type'),
-      option = (key) => { return _.get(_.find(_.get(auth, type), { key }), 'value'); };
+      option = (key) => { return _.get(_.find(_.get(auth, type), { key }), 'value'); },
+      security = _.has(operation, 'security') ? operation.security : rootSecurity;
 
-    if (!type || type === 'noauth' || _.isEqual(operation.security, [])) { return []; }
+    if (!type || type === 'noauth' || _.isEqual(operation.security, []) || _.some(security, _.isEmpty)) { return []; }
 
     return type === 'apikey' ? [{ in: option('in') === 'query' ? 'query' : 'header', name: option('key') }] :
       [{ in: 'header', name: 'Authorization' }];
@@ -330,7 +415,7 @@ const _ = require('lodash'),
   /**
    * The credential checks, as lines of the generated script.
    *
-   * @param {Object[]} credentials - from credentialsFor
+   * @param {Object[]} credentials - from credentialLocations
    * @returns {String[]} `    checkCredentials("<test name>", "remove"|"replace", <credentials>);`, or none
    */
   credentialChecks = (credentials) => {
@@ -363,7 +448,7 @@ const _ = require('lodash'),
    * One missing-key check, as a line of the generated script. Exported so a caller that sends a header itself
    * (e.g. an API key) can leave out its check.
    *
-   * @param {Object} key - from missingKeysFor
+   * @param {Object} key - from requiredKeysSent
    * @returns {String} `    checkMissingKey("<test name>", <key>);`
    */
   missingKeyCheck = (key) => {
@@ -381,8 +466,8 @@ const _ = require('lodash'),
    * A check is skipped when the request no longer sends what it changes. Nothing is cleaned up when a create is
    * wrongly accepted.
    *
-   * @param {Object[]} keys - from missingKeysFor
-   * @param {Object[]} credentials - from credentialsFor
+   * @param {Object[]} keys - from requiredKeysSent
+   * @param {Object[]} credentials - from credentialLocations
    * @returns {String[]} exec lines, or none without keys or credentials
    */
   buildRejectionExec = (keys, credentials) => {
@@ -547,7 +632,7 @@ const _ = require('lodash'),
    * @param {Array<number|string>} declaredCodes - status codes (`201`) and ranges (`2XX`) declared in the spec
    * @param {Object} schemasByStatus - map of status code or range (string) | 'default' -> resolved JSON schema
    * @param {boolean} hasDefaultResponse - whether the spec declares a `default` response
-   * @param {Object} headersByStatus - see buildHeaderExec
+   * @param {Object} headersByStatus - see requiredHeaderChecks
    * @param {Object[]} missingKeys - see buildRejectionExec
    * @param {Object[]} credentials - see buildRejectionExec
    * @returns {string[]} the script `exec` lines
@@ -577,7 +662,10 @@ const _ = require('lodash'),
       '}',
       '',
       'var schemaForStatus = declaredStatus === undefined ? responseSchemas.default : responseSchemas[declaredStatus];',
-      'if (schemaForStatus) {',
+      '// The schema is the JSON one: a response sent as another type the spec declares (e.g. XML) isn\'t checked.',
+      'var contentType = pm.response.headers.get(\'Content-Type\');',
+      '',
+      'if (schemaForStatus && (!contentType || /[\\/+]json/i.test(contentType))) {',
       '  pm.test(\'Contract | Response body matches the schema for status \' + pm.response.code, function () {',
       '    try {',
       '      pm.response.to.have.jsonSchema(schemaForStatus);',
@@ -604,7 +692,7 @@ const _ = require('lodash'),
       '    }',
       '  });',
       '}'
-    ].concat(buildHeaderExec(headersByStatus), buildRejectionExec(missingKeys, credentials));
+    ].concat(requiredHeaderChecks(headersByStatus), buildRejectionExec(missingKeys, credentials));
   },
 
   /**
@@ -619,39 +707,38 @@ const _ = require('lodash'),
    *   missing-key checks
    * @param {Object} [helpers.request] - the generated request, for the missing-key checks
    * @param {Object} [helpers.auth] - the auth it sends (its own, else the collection's), for the credential checks
+   * @param {Object} [helpers.specOperation] - the operation as written, for its responses
+   * @param {Function} helpers.lookupSchemaInSpecComponents - schemaUtils.lookupSchemaInSpecComponents, for $refs
    * @returns {Array} an Item `event` array (empty when there is nothing to assert)
    */
   buildContractTestEvent = (context, operationItem, method, helpers) => {
-    const resolveSchema = _.get(helpers, 'resolveSchema'),
+    const { resolveSchema, lookupSchemaInSpecComponents } = helpers || {},
       operation = _.get(operationItem, method),
-      responses = _.get(operation, 'responses');
+      // Responses as written: the operation in use was rewritten while its examples were generated.
+      responses = _.get(_.get(helpers, 'specOperation') || operation, 'responses');
 
-    if (!_.isObject(responses) || !_.isFunction(resolveSchema)) {
+    if (!_.isObject(responses) || !_.isFunction(resolveSchema) || !_.isFunction(lookupSchemaInSpecComponents)) {
       return [];
     }
 
     const declaredCodes = [],
       schemasByStatus = {},
       headersByStatus = {},
-      resolve = (schema) => {
-        return resolveSchema(context, schema, { isResponseSchema: true, resolveFor: RESOLVE_FOR_VALIDATION });
+      // A $ref looked up the way the converter does, in the spec as written.
+      lookup = (ref) => {
+        return lookupSchemaInSpecComponents(
+          { specComponents: context.contractSpecComponents || context.specComponents }, ref);
+      },
+      // A response or header object, following its $ref, and a $ref that points to another one.
+      followRefs = (value, seenRefs = []) => {
+        return _.has(value, '$ref') && !seenRefs.includes(value.$ref) ?
+          followRefs(lookup(value.$ref), seenRefs.concat(value.$ref)) : value;
       };
 
     let hasDefaultResponse = false;
 
     _.forOwn(responses, (responseObject, code) => {
-      let resolvedResponse = responseObject;
-
-      try {
-        if (_.has(responseObject, '$ref')) {
-          resolvedResponse = resolveSchema(context, responseObject,
-            { isResponseSchema: true, resolveFor: RESOLVE_FOR_VALIDATION });
-        }
-      }
-      catch (e) {
-        // If the response object itself can't be resolved, skip it rather than fail the conversion.
-        return;
-      }
+      const resolvedResponse = followRefs(responseObject);
 
       // A code (`201`), a range (`2XX`, `5xx`, kept as `2XX`) or `default`, the catch-all.
       let statusKey;
@@ -676,24 +763,22 @@ const _ = require('lodash'),
 
       if (bodySchema) {
         try {
-          const resolved = resolveSchema(context, bodySchema,
-            { isResponseSchema: true, resolveFor: RESOLVE_FOR_VALIDATION });
-
-          schemasByStatus[statusKey] = sanitizeContractSchema(_.cloneDeep(resolved));
+          schemasByStatus[statusKey] = validationSchema(bodySchema, lookup);
         }
         catch (e) {
           // Skip an unresolvable body schema; the status-code assertion is still emitted.
         }
       }
 
-      // OpenAPI says a `Content-Type` entry under `headers` is ignored: `content` describes it.
+      // Only required headers are checked: an optional one may be left out. OpenAPI says a `Content-Type`
+      // entry under `headers` is ignored: `content` describes it.
       const headers = _.compact(_.map(_.get(resolvedResponse, 'headers'), (header, name) => {
         try {
-          const resolvedHeader = _.has(header, '$ref') ? resolve(header) : header,
+          const resolvedHeader = followRefs(header),
             schema = _.get(resolvedHeader, 'schema');
 
-          return name.toLowerCase() === 'content-type' ? null : { name, required: resolvedHeader.required === true,
-            schema: schema ? sanitizeContractSchema(_.cloneDeep(resolve(schema))) : {} };
+          return name.toLowerCase() === 'content-type' || _.get(resolvedHeader, 'required') !== true ? null :
+            { name, schema: schema ? validationSchema(schema, lookup) : {} };
         }
         catch (e) {
           // Skip an unresolvable header; the other checks are still emitted.
@@ -713,11 +798,20 @@ const _ = require('lodash'),
     // Deletes get no rejection checks: a wrongly accepted one would remove the resource.
     const { resolvePathItemParams, request, auth } = helpers,
       isDelete = _.toLower(_.get(request, 'method')) === 'delete',
-      credentials = isDelete ? [] : credentialsFor(operation, auth),
-      missingKeys = !isDelete && _.isFunction(resolvePathItemParams) && request ? missingKeysFor(context, operation,
-        resolvePathItemParams(context, [].concat(operation.parameters || []), [].concat(operationItem.parameters || []))
+      credentials = isDelete ? [] : credentialLocations(operation, auth, _.get(context, 'openapi.security')),
+      // A credential the spec also lists as a required parameter is left to the credential checks, which expect
+      // 401/403, rather than a missing-key check, which expects another 4xx.
+      isCredential = (key) => {
+        return _.some(credentials, (credential) => {
+          return credential.in === key.in && (key.in === 'header' ? _.toLower(credential.name) === _.toLower(key.name) :
+            credential.name === key.name);
+        });
+      },
+      missingKeys = !isDelete && _.isFunction(resolvePathItemParams) && request ? _.reject(requiredKeysSent(context,
+        operation, resolvePathItemParams(context, [].concat(operation.parameters || []),
+          [].concat(operationItem.parameters || []))
           .map((param) => { return _.has(param, '$ref') ? resolveSchema(context, param) : param; }),
-        request, resolveSchema) : [];
+        request, resolveSchema), isCredential) : [];
 
     return [{
       listen: 'test',

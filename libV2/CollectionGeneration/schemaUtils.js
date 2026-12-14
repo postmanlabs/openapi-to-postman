@@ -3688,7 +3688,10 @@ module.exports = {
         resolveForKey: resolveParamsForExampleKey
       });
 
-    requestIdentifier = method + path;
+    // The request URL doesn't include the query string or fragment of the path key (e.g. "/pets?limit=1"),
+    // so they're left out of the identifier too. If a spec has both "/pets" and "/pets?limit=1" for the same
+    // method, both get the same identifier and the types of the later one are kept.
+    requestIdentifier = method + path.split(/[?#]/)[0];
     Object.assign(requestTypesObject,
       { [requestIdentifier]: { request: requestTypes, response: responseTypes } });
 
@@ -3702,7 +3705,11 @@ module.exports = {
     // circular require.
     const contractTestEvent = context.computedOptions.generateContractTests ?
       buildContractTestEvent(context, operationItem, operationKey, { resolveSchema, resolvePathItemParams, request,
-        auth: request.auth || generateAuthForCollectionFromOpenAPI(context.openapi, context.openapi.security) }) : [];
+        auth: request.auth || generateAuthForCollectionFromOpenAPI(context.openapi, context.openapi.security),
+        // The operation as written, from the copy taken before conversion rewrote the spec.
+        specOperation: getPathItemOperation(_.get(context.contractSpecComponents, ['paths', path]), method,
+          isAdditionalOperation ? requestMethod : undefined),
+        lookupSchemaInSpecComponents }) : [];
 
     return {
       request: Object.assign({
