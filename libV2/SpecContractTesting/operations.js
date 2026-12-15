@@ -1,6 +1,6 @@
 const _ = require('lodash'),
   { hash, flattenItems, requestKey, itemKey } = require('./utils'),
-  { singular, isCollection, resourceFromParam, splitCustomMethod } = require('./normalize'),
+  { singular, isCollection, resourceFromParam, splitCustomMethod, mergeAllOf } = require('./normalize'),
 
   ROLE_RANK = { create: 0, list: 1, read: 2, update: 3, other: 4, delete: 5 },
   ROLES = {
@@ -18,6 +18,17 @@ const _ = require('lodash'),
     const parsed = typeof text === 'string' && text ? _.attempt(JSON.parse, text) : undefined;
 
     return _.isError(parsed) ? undefined : parsed;
+  },
+
+  // The body the converter's request sends, to tell which nested fields it has: parsed JSON, or a form's fields.
+  // Undefined when that can't be told (no body, or not JSON).
+  sentBody = (item) => {
+    const body = _.get(item, 'request.body') || {};
+
+    if (body.mode === 'raw') { return parseJson(body.raw); }
+
+    return body.mode === 'urlencoded' || body.mode === 'formdata' ?
+      _.fromPairs(_.map(body[body.mode], (entry) => { return [entry.key, entry.value]; })) : undefined;
   },
 
   /**
@@ -71,8 +82,9 @@ const _ = require('lodash'),
 
   /**
    * Lists every operation from the `extractedTypes` returned by convertV2WithTypes, keyed as
-   * `method/path`, with its parameters, request body schema, response schemas and classification.
-   * Query and header parameters carry the example value the converter put on the request.
+   * `method/path`, with its parameters, request body schema, the body it sends, response schemas and
+   * classification. Query and header parameters carry the example value the converter put on the request.
+   * Schemas composed with `allOf` are read as one object.
    * Operation ids are readable (`post_pets`); paths that read the same (`/a-b`, `/a_b`) get a hash suffix.
    *
    * @param {Object} extractedTypes - convertV2WithTypes result.extractedTypes
@@ -89,15 +101,22 @@ const _ = require('lodash'),
 
     const operations = _.map(extractedTypes, (types, typeKey) => {
       const separator = typeKey.indexOf('/'),
-        method = typeKey.slice(0, separator).toUpperCase(),
+        typeMethod = typeKey.slice(0, separator),
         path = typeKey.slice(separator),
+        // An OAS 3.2 custom method keeps its case on the request (`Purge`); standard methods are upper case.
+        method = items[requestKey(typeMethod, path)] ? typeMethod : typeMethod.toUpperCase(),
         item = items[requestKey(method, path)],
-        params = _.flatMap(PARAM_LOCATIONS, (location, field) => {
+        typed = _.flatMap(PARAM_LOCATIONS, (location, field) => {
           return _.map(parseJson(_.get(types, ['request', field])), (param) => {
             return { in: location, name: param.keyName, required: Boolean(_.get(param, 'properties.required')),
               schema: _.pick(param.properties, ['type', 'format']), example: exampleOf(item, location, param.keyName) };
           });
-        });
+        }),
+        // A path parameter without a type (`schema: {}`, an enum) is left out of extractedTypes; the path names it.
+        untypedPathParams = _.uniq(_.map(path.match(/\{[^}]+\}/g), paramName))
+          .filter((name) => { return !_.some(typed, { in: 'path', name }); })
+          .map((name) => { return { in: 'path', name, required: true, schema: {} }; }),
+        params = typed.concat(untypedPathParams);
 
       return Object.assign({
         key: `${method} ${path}`,
@@ -105,8 +124,9 @@ const _ = require('lodash'),
         path,
         operationId: `${method.toLowerCase()}${path.replace(/[^a-zA-Z0-9]+/g, '_')}`,
         params,
-        requestBodySchema: parseJson(_.get(types, 'request.body')),
-        responses: _.mapValues(types.response, (response) => { return { schema: parseJson(response.body) }; })
+        requestBodySchema: mergeAllOf(parseJson(_.get(types, 'request.body'))),
+        sentBody: sentBody(item),
+        responses: _.mapValues(types.response, (response) => { return { schema: mergeAllOf(parseJson(response.body)) }; })
       }, classify(method, path));
     });
 

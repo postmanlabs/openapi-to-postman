@@ -1359,6 +1359,35 @@ let QUERYPARAM = 'query',
   },
 
   /**
+   * A copy of a resolved schema without the properties a request (`readOnly`) or a response (`writeOnly`) never
+   * has, at any depth, marked themselves or by an `allOf` part. resolveSchema leaves them out by their path, which
+   * misses those in an `allOf` part: types generation keeps the parts as they are.
+   *
+   * @param {*} schema - resolved schema
+   * @param {String} keyword - `readOnly` or `writeOnly`
+   * @returns {*} copy; the schema itself, which may be cached, is never changed
+   */
+  withoutPropertiesMarked = (schema, keyword) => {
+    if (_.isArray(schema)) {
+      return schema.map((item) => { return withoutPropertiesMarked(item, keyword); });
+    }
+    if (!_.isPlainObject(schema)) { return schema; }
+
+    const isMarked = (property) => {
+      return _.get(property, keyword) === true || _.some(_.get(property, 'allOf'), isMarked);
+    };
+
+    return _.mapValues(schema, (value, key) => {
+      if (key === 'properties' && _.isPlainObject(value)) {
+        return _.mapValues(_.omitBy(value, isMarked), (property) => { return withoutPropertiesMarked(property, keyword); });
+      }
+
+      return ['items', 'additionalProperties', 'allOf', 'anyOf', 'oneOf', 'not', 'propertyNames'].includes(key) ?
+        withoutPropertiesMarked(value, keyword) : value;
+    });
+  },
+
+  /**
  * Processes and resolves types from Nested JSON schema structure.
  *
  * @param {Object} resolvedSchema - The resolved JSON schema to process for type extraction.
@@ -2221,16 +2250,18 @@ let QUERYPARAM = 'query',
 
     // For type fetching, process the original schema before any modifications
     // This is done to preserve the anyOf, oneOf etc in the original schema
-    // since they are otherwise flattened while resolving the schema
+    // since they are otherwise flattened while resolving the schema.
+    // A response's types keep its readOnly properties (and drop writeOnly ones), as its example does.
     if (context.enableTypeFetching && requestBodySchema) {
       const originalSchema = requestBodySchema.schema || requestBodySchema,
         resolvedSchema = resolveSchema(
           context,
           originalSchema,
-          { resolveFor: TYPES_GENERATION });
+          { resolveFor: TYPES_GENERATION, isResponseSchema: isExampleBody });
 
       if (resolvedSchema.type || resolvedSchema.anyOf || resolvedSchema.oneOf || resolvedSchema.allOf) {
-        resolvedSchemaTypes.push(processSchema(resolvedSchema));
+        resolvedSchemaTypes.push(processSchema(withoutPropertiesMarked(resolvedSchema,
+          isExampleBody ? 'writeOnly' : 'readOnly')));
       }
     }
 

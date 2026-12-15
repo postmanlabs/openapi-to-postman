@@ -49,20 +49,21 @@ const _ = require('lodash'),
 
   /**
    * `METHOD /path/:param` for a request item, matching requestKey. The converter writes `:petId`
-   * for path variables, `{{petId}}:verify` before a custom method, and keeps server-template
-   * segments such as `:version` as they are, so `:` segments stay untouched.
+   * for path variables, `{{petId}}:verify` before a custom method, `{{file}}.{{format}}` for several in one
+   * segment, and keeps server-template segments such as `:version` as they are, so `:` segments stay untouched.
    *
    * @param {Object} item - request item
    * @returns {String} key
    */
   itemKey = (item) => {
-    const path = (item.request.url.path || []).map((segment) => { return segment.replace(/^\{\{([^}]+)\}\}/, ':$1'); });
+    const path = (item.request.url.path || []).map((segment) => { return segment.replace(/\{\{([^}]+)\}\}/g, ':$1'); });
 
     return `${item.request.method} /${path.join('/')}`;
   },
 
   /**
-   * Converts a JSON pointer (`/data/0/id`) into a lodash path (`data[0].id`).
+   * Converts a JSON pointer (`/data/0/id`) into a lodash path (`data[0].id`). A name lodash would read as a path
+   * itself (`pet.id`) is quoted: `data["pet.id"]`.
    *
    * @param {String} pointer - JSON pointer
    * @returns {String} lodash path
@@ -70,6 +71,7 @@ const _ = require('lodash'),
   toLodashPath = (pointer) => {
     return pointer.split('/').filter(Boolean).map((part, index) => {
       if ((/^\d+$/).test(part)) { return `[${part}]`; }
+      if (!(/^[A-Za-z_$][\w$]*$/).test(part)) { return `[${JSON.stringify(part)}]`; }
 
       return index === 0 ? part : `.${part}`;
     }).join('');

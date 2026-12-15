@@ -5,7 +5,12 @@ const _ = require('lodash'),
   IRREGULAR_PLURALS = {
     people: 'person', children: 'child', men: 'man', women: 'woman', mice: 'mouse', geese: 'goose',
     feet: 'foot', teeth: 'tooth', indices: 'index', matrices: 'matrix', vertices: 'vertex',
-    criteria: 'criterion', statuses: 'status', aliases: 'alias', buses: 'bus', quizzes: 'quiz'
+    criteria: 'criterion', statuses: 'status', aliases: 'alias', buses: 'bus', quizzes: 'quiz',
+    // Nouns ending in -ie, which the -ies rule would turn into -y (`movies` -> `movy`).
+    movies: 'movie', cookies: 'cookie', zombies: 'zombie', selfies: 'selfie', calories: 'calorie', pies: 'pie',
+    ties: 'tie', lies: 'lie', rookies: 'rookie', hoodies: 'hoodie', genies: 'genie', prairies: 'prairie',
+    newbies: 'newbie', freebies: 'freebie', brownies: 'brownie', smoothies: 'smoothie', goalies: 'goalie',
+    sorties: 'sortie', veggies: 'veggie'
   },
 
   // Properties that wrap the real payload: `{ data: ... }`, `{ items: [...] }`, HAL `_embedded`.
@@ -69,6 +74,51 @@ const _ = require('lodash'),
     const field = normalizeName(name);
 
     return field === 'id' || field === 'uuid' || field === normalizeName(`${resource}id`);
+  },
+
+  /**
+   * Whether a name ends in one of `words` as a word of its own: `ownerId`, `owner_id`, `OWNER-ID`, `ownerID`,
+   * `APIKey` or the word itself, but not `paid`, `valid` or `monkey`. An all-lower-case `ownerid` doesn't count.
+   *
+   * @param {String} name - name
+   * @param {String[]} words - lower-case words, e.g. `['id', 'uuid']`
+   * @returns {Boolean} true when the name ends in one of them
+   */
+  endsWithWord = (name, words) => {
+    const text = String(name),
+      match = new RegExp(`(?:${words.join('|')})$`, 'i').exec(text);
+
+    if (!match) { return false; }
+
+    const before = text.slice(0, match.index),
+      word = match[0];
+
+    return !before || (/[^A-Za-z0-9]$/).test(before) ||
+      ((/^[A-Z]/).test(word) && ((/[a-z0-9]$/).test(before) || (/^[A-Z][a-z]/).test(word)));
+  },
+
+  /**
+   * An object schema composed with `allOf`, read as one object: its parts' properties merged, at any depth.
+   *
+   * @param {*} schema - schema
+   * @returns {*} copy without `allOf`; anything else as it is
+   */
+  mergeAllOf = (schema) => {
+    if (!_.isPlainObject(schema)) { return schema; }
+
+    const merged = _.mapValues(_.omit(schema, 'allOf'), (value, key) => {
+        if (key === 'properties' && _.isPlainObject(value)) { return _.mapValues(value, mergeAllOf); }
+
+        return key === 'items' || key === 'additionalProperties' ? mergeAllOf(value) : value;
+      }),
+      parts = _.filter(_.map(schema.allOf, mergeAllOf), _.isPlainObject),
+      properties = Object.assign({}, ..._.map(parts, 'properties'), merged.properties);
+
+    if (!parts.length) { return merged; }
+    if (!merged.type && _.find(parts, 'type')) { merged.type = _.find(parts, 'type').type; }
+    if (!_.isEmpty(properties)) { merged.properties = properties; }
+
+    return merged;
   },
 
   /**
@@ -144,6 +194,6 @@ const _ = require('lodash'),
   };
 
 module.exports = {
-  isContainer, normalizeName, singular, isCollection, resourceFromParam, isIdField, normalizeType, isMap,
-  unwrap, splitCustomMethod
+  isContainer, normalizeName, singular, isCollection, resourceFromParam, isIdField, endsWithWord, mergeAllOf,
+  normalizeType, isMap, unwrap, splitCustomMethod
 };

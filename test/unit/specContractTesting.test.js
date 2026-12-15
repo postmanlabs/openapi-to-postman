@@ -216,14 +216,13 @@ describe('buildContractTestCollection', function () {
       } }),
       body = (name) => { return JSON.parse(request(result, name).request.body.raw); };
 
-    expect(link(result, 'ownerId').consumers).to.deep.include.members([
-      { operation: 'PUT /links', param: { in: 'body', path: '/*/ownerId' } },
+    // The example has no `vet`, so its `ownerId` isn't sent, and isn't a value the request needs.
+    expect(link(result, 'ownerId').consumers).to.eql([
       { operation: 'POST /pets', param: { in: 'body', path: '/owner/ownerId' } },
-      { operation: 'POST /pets', param: { in: 'body', path: '/vet/ownerId' } }
+      { operation: 'PUT /links', param: { in: 'body', path: '/*/ownerId' } }
     ]);
     // Every item gets the value; a nested bare `id` says nothing about what it identifies, so it stays.
     expect(body('2. PUT /links')).to.eql([{ ownerId: '{{ownerId}}', id: 'x' }, { ownerId: '{{ownerId}}' }]);
-    // The example has no `vet`, so nothing is added there.
     expect(body('3. POST /pets')).to.eql({ name: 'Rex', owner: { ownerId: '{{ownerId}}' } });
     expect(result.summary.errors).to.be.empty;
   });
@@ -280,6 +279,150 @@ describe('buildContractTestCollection', function () {
     expect(inputNames(result)).to.eql(['orderId', 'owner', 'repo']);
     expect(_.map(result.summary.links, 'producer.operation')).to.not.include('GET /stats');
   });
+
+  it('reads allOf-composed schemas, untyped path parameters and readOnly ids', async function () {
+    const str = { type: 'string' },
+      object = (properties) => { return { type: 'object', properties }; },
+      result = await generate({ openapi: '3.0.0', info: { title: 'Shapes', version: '1' }, paths: {
+        '/owners': { post: { responses: { 201: { description: 'ok', content: { 'application/json': {
+          schema: { allOf: [object({ id: { type: 'string', readOnly: true } }), object({ name: str })] } } } } } } },
+        '/pets': { post: { requestBody: { content: { 'application/json': {
+          schema: { allOf: [object({ ownerId: str }), object({ name: str })] },
+          example: { ownerId: 'o', name: 'R' } } } }, responses: created({ id: 'string' }) } },
+        '/pets/{petId}': { get: { parameters: [{ name: 'petId', in: 'path', required: true, schema: {} }],
+          responses: { 200: { description: 'ok' } } } },
+        '/kinds/{kind}': { get: { parameters: [{ name: 'kind', in: 'path', required: true, schema: { enum: ['a'] } }],
+          responses: { 200: { description: 'ok' } } } }
+      } });
+
+    expect(link(result, 'ownerId').producer).to.eql({ operation: 'POST /owners', value: '$response.body#/id' });
+    expect(link(result, 'ownerId').consumers).to.eql([{ operation: 'POST /pets',
+      param: { in: 'body', path: '/ownerId' } }]);
+    expect(link(result, 'petId').consumers).to.eql([{ operation: 'GET /pets/{petId}',
+      param: { in: 'path', name: 'petId' } }]);
+    expect(inputNames(result)).to.eql(['kind']);
+  });
+
+  it('counts a name as an identifier only when an identifier word ends it', async function () {
+    const flag = { type: 'boolean' },
+      result = await generate({ openapi: '3.0.0', info: { title: 'Words', version: '1' }, paths: {
+        '/invoices': { post: { parameters: [{ name: 'valid', in: 'query', required: true, schema: flag, example: true },
+          { name: 'X-Api-Key', in: 'header', required: true, schema: { type: 'string' }, example: 'k' }],
+        requestBody: { content: { 'application/json': { schema: { type: 'object', properties: { paid: flag,
+          owner_id: { type: 'string' }, accountID: { type: 'string' }, bankAccountUUID: { type: 'string' } } },
+        example: { paid: true, owner_id: 'o', accountID: 'a', bankAccountUUID: 'b' } } } },
+        responses: { 201: { description: 'ok' } } } }
+      } });
+
+    expect(inputNames(result)).to.eql(['accountID', 'bankAccountUUID', 'owner_id', 'xApiKey']);
+  });
+
+  it('links a body id at any depth the body sends', async function () {
+    const nested = (depth) => {
+        return depth ? { type: 'object', properties: { n: nested(depth - 1) } } :
+          { type: 'object', properties: { ownerId: { type: 'string' } } };
+      },
+      example = (depth) => { return depth ? { n: example(depth - 1) } : { ownerId: 'o' }; },
+      result = await generate({ openapi: '3.0.0', info: { title: 'Deep', version: '1' }, paths: {
+        '/owners': { post: { responses: created({ id: 'string' }) } },
+        '/deep': { post: { requestBody: { content: { 'application/json': { schema: nested(6), example: example(6) } } },
+          responses: created({}) } }
+      } });
+
+    expect(link(result, 'ownerId').consumers).to.eql([{ operation: 'POST /deep',
+      param: { in: 'body', path: '/n/n/n/n/n/n/ownerId' } }]);
+  });
+
+  it('quotes a placeholder for an OAS 3.1 nullable string, and matches query parameter names exactly',
+    async function () {
+      const result = await generate({ openapi: '3.1.0', info: { title: 'Types', version: '1' }, paths: {
+        '/owners': { post: { responses: created({ id: 'string' }) } },
+        '/pets': { post: { parameters: [{ name: 'Mode', in: 'query', required: true, schema: { type: 'string' },
+          example: 'A' }, { name: 'mode', in: 'query', schema: { type: 'string' }, example: 'b' }],
+        requestBody: { content: { 'application/json': { schema: { type: 'object',
+          properties: { ownerId: { type: ['string', 'null'] } } }, example: { ownerId: 'o' } } } },
+        responses: created({}) } }
+      } });
+
+      expect(JSON.parse(request(result, '2. POST /pets').request.body.raw)).to.eql({ ownerId: '{{ownerId}}' });
+      expect(_.map(request(result, '2. POST /pets').request.url.query, (q) => { return [q.key, Boolean(q.disabled)]; }))
+        .to.eql([['Mode', false], ['mode', true]]);
+    });
+
+  it('drops the example kept for an inline path parameter, which the environment overrides by name', async function () {
+    const sdk = require('postman-collection'),
+      result = await generate({ openapi: '3.0.0', info: { title: 'Inline', version: '1' }, paths: {
+        '/people': { post: { responses: created({ id: 'string' }) } },
+        '/people/{id}:verify': { post: { parameters: [idParam('id')], responses: { 200: { description: 'ok' } } } }
+      } }),
+      verify = request(result, '2. POST /people/{id}:verify'),
+      sent = new sdk.Request(verify.request);
+
+    // The example would count as a value saved, and be sent if the create failed.
+    expect(_.map(result.output[0].data.variable, 'key')).to.eql(['baseUrl']);
+    // eslint-disable-next-line no-new-func
+    new Function('pm', 'console', exec(verify, 'prerequest'))({ request: sent, environment: { get: (name) => {
+      return { id: 'p-1' }[name];
+    } }, variables: { get: _.noop }, info: { requestName: 'r' }, execution: { skipRequest: () => {
+      throw new Error('skipped');
+    } }, test: _.noop }, { warn: _.noop });
+    expect(sent.url.path).to.eql(['people', 'p-1:verify']);
+  });
+
+  it('keeps a request with several parameters in a segment, or a custom method in any case', async function () {
+    const result = await generate({ openapi: '3.2.0', info: { title: 'Keys', version: '1' }, paths: {
+      '/files/{file}.{format}': { get: { parameters: [idParam('file'), idParam('format')],
+        responses: { 200: { description: 'ok' } } } },
+      '/cache': { additionalOperations: { Purge: { responses: { 200: { description: 'ok' } } } } }
+    } });
+
+    expect(labels(result)).to.eql(['Purge /cache', 'GET /files/{file}.{format}']);
+    expect(request(result, '2. GET /files/{file}.{format}').request.url.path).to.eql(['files', '{{file}}.{{format}}']);
+  });
+
+  it('names -ie plurals, counts an id beside a wrapper-named field, and quotes a dotted save path', async function () {
+    const str = { type: 'string' },
+      object = (properties) => { return { type: 'object', properties }; },
+      ok = (schema) => { return { 201: { description: 'ok', content: { 'application/json': { schema } } } }; },
+      result = await generate({ openapi: '3.0.0', info: { title: 'Names', version: '1' }, paths: {
+        '/movies': { post: { responses: created({ id: 'string' }) } },
+        '/movies/{id}': { get: { parameters: [idParam('id')], responses: { 200: { description: 'ok' } } } },
+        '/docs': { post: { responses: ok(object({ id: str,
+          content: object({ blocks: { type: 'array', items: str } }) })) } },
+        '/docs/{docId}': { get: { parameters: [idParam('docId')], responses: { 200: { description: 'ok' } } } },
+        '/tags': { post: { responses: ok(object({ data: object({ 'tag.id': str }) })) } },
+        '/tags/{tagId}': { get: { parameters: [idParam('tagId')], responses: { 200: { description: 'ok' } } } }
+      } });
+
+    expect(link(result, 'movieId').producer.operation).to.equal('POST /movies');
+    expect(link(result, 'docId').producer.value).to.equal('$response.body#/id');
+    expect(exec(request(result, '5. POST /tags'), 'test'))
+      .to.include('saveFromResponse("tagId", "data[\\"tag.id\\"]")');
+  });
+
+  it('tears down children first, deeper paths first, each item delete followed by the read at its path',
+    async function () {
+      const gone = { 204: { description: 'gone' } },
+        ok = { 200: { description: 'ok' } },
+        result = await generate({ openapi: '3.0.0', info: { title: 'Teardown', version: '1' }, paths: {
+          '/users': { delete: { responses: gone } },
+          '/users/{userId}': { get: { parameters: [idParam('userId')], responses: ok },
+            delete: { parameters: [idParam('userId')], responses: gone } },
+          '/users/{userId}/avatar': { get: { parameters: [idParam('userId')], responses: ok },
+            delete: { parameters: [idParam('userId')], responses: gone } },
+          '/users/{userId}/keys/{keyId}': { delete: { parameters: [idParam('userId'), idParam('keyId')],
+            responses: gone } },
+          '/shops/{shopId}/users/{userId}': { get: { parameters: [idParam('shopId'), idParam('userId')],
+            responses: ok }, delete: { parameters: [idParam('shopId'), idParam('userId')], responses: gone } }
+        } });
+
+      // Nothing creates a user or a key: the key's path is under a user's, so it's deleted first all the same.
+      expect(labels(result)).to.eql(['GET /shops/{shopId}/users/{userId}', 'GET /users/{userId}',
+        'GET /users/{userId}/avatar', 'DELETE /users/{userId}/keys/{keyId}',
+        'DELETE /shops/{shopId}/users/{userId}', 'GET /shops/{shopId}/users/{userId} (expect 404)',
+        'DELETE /users/{userId}/avatar', 'DELETE /users/{userId}', 'GET /users/{userId} (expect 404)',
+        'DELETE /users']);
+    });
 
   it('handles Swagger 2.0 specs', async function () {
     const result = await generate(SWAGGER2);

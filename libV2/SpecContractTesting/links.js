@@ -3,28 +3,35 @@
 // the resource it identifies. Values nothing fills are inputs the caller supplies, e.g. as environment variables.
 const _ = require('lodash'),
   { ROLE_RANK } = require('./operations'),
-  { isContainer, normalizeName: normalize, isIdField, isMap, unwrap } = require('./normalize'),
+  { isContainer, normalizeName: normalize, isIdField, endsWithWord, isMap, unwrap } = require('./normalize'),
 
-  // Names of values that identify something. Others, such as `type`, `name` or `status`, are never linked:
-  // they'd match by accident.
-  IDENTIFIER = /(id|key|uuid|ref|slug|code|handle)$/i,
+  // Names of values that identify something end in one of these words. Others, such as `type`, `name` or
+  // `status`, are never linked: they'd match by accident.
+  isIdentifier = (name) => { return endsWithWord(name, ['id', 'key', 'uuid', 'ref', 'slug', 'code', 'handle']); },
 
   /**
    * Top-level scalar fields returned by an operation's 2xx responses, as JSON pointers. Payload wrappers
-   * (`{ data }`, `{ items }`, HAL `_embedded`) are unwrapped so their fields count as top level.
+   * (`{ data }`, `{ items }`, HAL `_embedded`) are unwrapped so their fields count as top level. An `id` beside a
+   * wrapper-named field is the response's own (`{ id, content: { ... } }`), so it counts too, first.
    *
    * @param {Object} op - operation
    * @returns {Object[]} fields: { op, pointer, name }
    */
   producedFields = (op) => {
-    return _.flatMap(_.keys(op.responses).sort().filter((code) => { return (/^2/).test(code); }), (status) => {
-      const { schema, pointer } = unwrap(op.responses[status].schema);
-
+    const scalars = (schema, pointer) => {
       if (!schema || isMap(schema) || schema.type === 'array' || schema.items) { return []; }
 
       return _.keys(_.omitBy(schema.properties, isContainer)).map((name) => {
         return { op, pointer: `${pointer}/${name}`, name };
       });
+    };
+
+    return _.flatMap(_.keys(op.responses).sort().filter((code) => { return (/^2/).test(code); }), (status) => {
+      const body = op.responses[status].schema,
+        { schema, pointer } = unwrap(body),
+        ownIds = pointer ? scalars(body, '').filter((field) => { return isIdField(field.name, op.resource); }) : [];
+
+      return _.uniqBy(ownIds.concat(scalars(schema, pointer)), 'name');
     });
   },
 
@@ -46,30 +53,43 @@ const _ = require('lodash'),
   },
 
   /**
-   * Request body fields ending in `id`, at any depth, as JSON pointers where a `*` segment is every item of an
-   * array: `/ownerId`, `/owner/accountId`, and for an array of `{ collectionId }` objects, `*` then `collectionId`.
-   * A nested bare `id` is left out: its name doesn't say what it identifies.
+   * Request body fields ending in `id` or `uuid`, at any depth, as JSON pointers where a `*` segment is every item
+   * of an array: `/ownerId`, `/owner/accountId`, and for an array of `{ collectionId }` objects, `*` then
+   * `collectionId`. A nested bare `id` is left out: its name doesn't say what it identifies. A top-level field is
+   * always sent (it's added when the example lacks it); a nested one only where the body the request sends has
+   * its parent, which also bounds the depth.
    *
    * @param {Object} schema - request body schema
+   * @param {Array} [sent] - what the request's body has at `pointer`, one value per array item; null when that
+   *   can't be told (the body isn't JSON or a form)
    * @param {String} [pointer] - pointer of `schema`
-   * @param {Number} [depth] - nesting depth of `schema`
    * @returns {Object[]} fields: { name, path }
    */
-  bodyIdFields = (schema, pointer = '', depth = 0) => {
-    if (!schema || depth > 4 || isMap(schema)) { return []; }
-    if (schema.type === 'array' || schema.items) { return bodyIdFields(schema.items, `${pointer}/*`, depth + 1); }
+  bodyIdFields = (schema, sent = null, pointer = '') => {
+    if (!schema || isMap(schema)) { return []; }
+    if (schema.type === 'array' || schema.items) {
+      return bodyIdFields(schema.items, sent && _.flatten(_.filter(sent, _.isArray)), `${pointer}/*`);
+    }
+
+    const objects = sent && _.filter(sent, _.isPlainObject),
+      sends = (name) => { return !pointer || !objects || _.some(objects, (object) => { return _.has(object, name); }); };
 
     return _.flatMap(schema.properties, (child, name) => {
-      if (isContainer(child)) { return bodyIdFields(child, `${pointer}/${name}`, depth + 1); }
+      if (!sends(name)) { return []; }
+      if (isContainer(child)) {
+        return bodyIdFields(child, objects && _.map(_.filter(objects, (object) => { return _.has(object, name); }), name),
+          `${pointer}/${name}`);
+      }
 
-      return (/id$/i).test(name) && (!pointer || normalize(name) !== 'id') ? [{ name, path: `${pointer}/${name}` }] : [];
+      return endsWithWord(name, ['id', 'uuid']) && (!pointer || normalize(name) !== 'id') ?
+        [{ name, path: `${pointer}/${name}` }] : [];
     });
   },
 
   /**
-   * Values an operation needs: path parameters, identifier-like required query and header parameters, and
-   * body fields ending in `id` at any depth. Other parameters keep the spec's example, and headers the caller
-   * sends itself are left out.
+   * Values an operation needs: path parameters, identifier-like required query and header parameters, and the
+   * body fields ending in `id` or `uuid` the request sends, at any depth. Other parameters keep the spec's example,
+   * and headers the caller sends itself are left out.
    *
    * @param {Object} op - operation
    * @param {String[]} sentHeaders - lower-case names of the headers the caller sends
@@ -77,14 +97,14 @@ const _ = require('lodash'),
    */
   consumedValues = (op, sentHeaders) => {
     const params = op.params.filter((param) => {
-        const isIdentifier = param.required && IDENTIFIER.test(param.name);
+        const identifies = param.required && isIdentifier(param.name);
 
-        return param.in === 'path' || (param.in === 'query' && isIdentifier) ||
-          (param.in === 'header' && isIdentifier && !sentHeaders.includes(param.name.toLowerCase()));
+        return param.in === 'path' || (param.in === 'query' && identifies) ||
+          (param.in === 'header' && identifies && !sentHeaders.includes(param.name.toLowerCase()));
       }).map((param) => {
         return { op, variable: variableName(op, param.in, param.name), param: { in: param.in, name: param.name } };
       }),
-      bodyIds = bodyIdFields(op.requestBodySchema).map(({ name, path }) => {
+      bodyIds = bodyIdFields(op.requestBodySchema, _.isUndefined(op.sentBody) ? null : [op.sentBody]).map(({ name, path }) => {
         return { op, variable: name, param: { in: 'body', path } };
       });
 
@@ -129,7 +149,7 @@ const _ = require('lodash'),
             return Number(users.some((consumer) => { return consumer.op.path.startsWith(field.op.collectionPath); }));
           },
           sameName = fields.filter((field) => {
-            return IDENTIFIER.test(variable) && normalize(field.name) === normalize(variable);
+            return isIdentifier(variable) && normalize(field.name) === normalize(variable);
           }).sort((a, b) => {
             return (ROLE_RANK[a.op.role] - ROLE_RANK[b.op.role]) || (underPath(b) - underPath(a)) ||
               a.op.key.localeCompare(b.op.key) || a.pointer.localeCompare(b.pointer);

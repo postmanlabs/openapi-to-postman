@@ -457,6 +457,34 @@ describe('convertV2WithTypes', function() {
     );
   });
 
+  it('should keep readOnly properties in response types and writeOnly ones in request types, in allOf too',
+    function (done) {
+      const pet = { type: 'object', properties: { id: { type: 'string', readOnly: true },
+          password: { type: 'string', writeOnly: true }, name: { type: 'string' } } },
+        body = (schema) => { return { content: { 'application/json': { schema } } }; },
+        operation = (schema) => {
+          return { requestBody: body(schema), responses: { 201: Object.assign({ description: 'ok' }, body(schema)) } };
+        },
+        spec = { openapi: '3.0.0', info: { title: 'T', version: '1' }, paths: { '/pets': { post: operation(pet) },
+          '/owners': { post: operation({ allOf: [pet, { type: 'object', properties: { age: { type: 'integer' },
+            // readOnly through an allOf part
+            ownerId: { allOf: [{ type: 'string', readOnly: true }] } } }] }) }
+        } };
+
+      Converter.convertV2WithTypes({ type: 'json', data: spec }, {}, (err, result) => {
+        const types = result.extractedTypes,
+          names = (schema) => { return Object.keys(schema.properties); },
+          parts = (text) => { return JSON.parse(text).allOf.map(names); };
+
+        expect(err).to.be.null;
+        expect(names(JSON.parse(types['post/pets'].request.body))).to.eql(['password', 'name']);
+        expect(names(JSON.parse(types['post/pets'].response['201'].body))).to.eql(['id', 'name']);
+        expect(parts(types['post/owners'].request.body)).to.eql([['password', 'name'], ['age']]);
+        expect(parts(types['post/owners'].response['201'].body)).to.eql([['id', 'name'], ['age', 'ownerId']]);
+        done();
+      });
+    });
+
   it('should resolve extractedTypes into correct schema structure', function(done) {
     const expectedExtractedTypes = {
         // Operation-level servers become collection variables (`baseUrl*`), so the type-data key

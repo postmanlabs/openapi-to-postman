@@ -7,8 +7,10 @@ const _ = require('lodash'),
    * 1. Resources linked to another resource run first, in dependency order (Kahn's algorithm,
    *    alphabetical among those ready). Unlinked resources follow, alphabetically.
    * 2. Within a resource: create, list, read, update, other; then path and method.
-   * 3. Deletes move to a final `teardown`, children before parents, each followed by a read that
-   *    expects 404.
+   * 3. Deletes move to a final `teardown`, children before parents: in reverse run order, except that a
+   *    resource waits for those under its paths (`/parents/{parentId}/children`), even when no value links
+   *    them. Within a resource, deeper paths first (`/users/{userId}/avatar`, then `/users/{userId}`, then
+   *    `/users`); a delete of an item is followed by the read at its path, expecting 404.
    *
    * Spec order is never used, so the same API always gives the same order.
    *
@@ -22,7 +24,7 @@ const _ = require('lodash'),
       deps = _.zipObject(resources, resources.map(() => { return new Set(); })),
       ordered = [],
       flows = {},
-      teardown = [];
+      teardownSteps = {};
 
     bindings.forEach((binding) => {
       const producer = byKey[_.get(binding, 'producer.operation')];
@@ -56,13 +58,33 @@ const _ = require('lodash'),
           return (ROLE_RANK[a.role] - ROLE_RANK[b.role]) || a.path.localeCompare(b.path) ||
             a.method.localeCompare(b.method);
         }),
-        [deletes, others] = _.partition(ops, { role: 'delete' }),
-        read = _.find(ops, { role: 'read' });
+        [deletes, others] = _.partition(ops, { method: 'DELETE' }),
+        depth = (op) => { return op.path.split('/').filter(Boolean).length; };
 
       flows[resource] = _.map(others, 'operationId');
-      teardown.unshift(..._.map(deletes, 'operationId'),
-        ...(read && deletes.length ? [`${read.operationId}:expect-404`] : []));
+      teardownSteps[resource] = _.flatMap(_.sortBy(deletes, (op) => { return -depth(op); }), (op) => {
+        const read = op.role === 'delete' && _.find(ops, { role: 'read', path: op.path });
+
+        return [op.operationId].concat(read ? [`${read.operationId}:expect-404`] : []);
+      });
     });
+
+    // A resource is under another when one of its paths has a parameter that belongs to the other.
+    const parents = _.mapValues(_.groupBy(operations, 'resource'), (ops, resource) => {
+        return new Set(_.without(_.flatMap(ops, (op) => { return _.values(op.paramResources); }), resource));
+      }),
+      pending = ordered.slice().reverse(),
+      teardown = [];
+
+    while (pending.length) {
+      // The first resource nothing still pending is under; on a cycle, the first one.
+      const next = pending.find((resource) => {
+        return !pending.some((other) => { return parents[other].has(resource); });
+      }) || pending[0];
+
+      teardown.push(...teardownSteps[next]);
+      _.pull(pending, next);
+    }
 
     if (teardown.length) { flows.teardown = teardown; }
 

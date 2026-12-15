@@ -3,6 +3,7 @@
 // (status, body, header, missing-key and credential checks).
 const _ = require('lodash'),
   { hash, flattenItems, requestKey, itemKey, toLodashPath } = require('./utils'),
+  { normalizeType } = require('./normalize'),
   scripts = require('./scripts'),
   { CONTRACT_TEST_MARKER, missingKeyCheck, withCredentials } = require('../CollectionGeneration/contractTests'),
 
@@ -30,13 +31,16 @@ const _ = require('lodash'),
     return JSON.stringify(body, null, 2).replace(new RegExp(`"${UNQUOTED}([^"]+)"`, 'g'), '{{$1}}');
   },
 
-  // A parameter's schema type; for a body field at any depth, `*` being every item of an array.
+  // A parameter's schema type, one even for OAS 3.1's `[string, null]`; for a body field at any depth, `*` being
+  // every item of an array.
   typeOf = (op, param) => {
-    if (param.in !== 'body') { return _.get(_.find(op.params, { in: param.in, name: param.name }), 'schema.type'); }
+    if (param.in !== 'body') {
+      return normalizeType(_.get(_.find(op.params, { in: param.in, name: param.name }), 'schema.type'));
+    }
 
-    return _.get(_.reduce(pathParts(param.path), (schema, part) => {
+    return normalizeType(_.get(_.reduce(pathParts(param.path), (schema, part) => {
       return schema && (part === '*' ? schema.items : _.get(schema, ['properties', part]));
-    }, op.requestBodySchema), 'type');
+    }, op.requestBodySchema), 'type'));
   },
 
   withEvents = (item, prerequest, test) => {
@@ -148,14 +152,15 @@ const _ = require('lodash'),
   },
 
   // Optional query and header parameters are not sent; wiring a link re-enables one. Headers the
-  // caller asked for (`keepHeaders`, lower case) are always sent.
+  // caller asked for (`keepHeaders`, lower case) are always sent. Header names are matched in any case, query
+  // parameter names exactly.
   disableOptionalParams = (item, op, keepHeaders) => {
     const optional = (location) => {
-      const names = _(op.params).filter({ in: location, required: false })
-        .map((p) => { return p.name.toLowerCase(); })
-        .filter((name) => { return location !== 'header' || !keepHeaders.includes(name); }).value();
+      const key = (name) => { return location === 'header' ? name.toLowerCase() : name; },
+        names = _(op.params).filter({ in: location, required: false }).map((p) => { return key(p.name); })
+          .filter((name) => { return location !== 'header' || !keepHeaders.includes(name); }).value();
 
-      return (entry) => { return names.includes(entry.key.toLowerCase()); };
+      return (entry) => { return names.includes(key(entry.key)); };
     };
 
     _.filter(item.request.url.query, optional('query'))
@@ -202,6 +207,11 @@ const _ = require('lodash'),
 
       itemOf = (op) => { return items[requestKey(op.method, op.path)]; },
 
+      // A path parameter the converter writes inline (`{{personId}}:verify`) rather than as a path variable.
+      isInline = (op, param) => {
+        return param.in === 'path' && !_.find(_.get(itemOf(op), 'request.url.variable'), { key: param.name });
+      },
+
       // Lodash path of a `$response.body#` value.
       savePath = (link) => { return toLodashPath(link.producer.value.replace(/^\$response\.body#/, '')); },
 
@@ -217,12 +227,14 @@ const _ = require('lodash'),
       },
 
       // A copy of the operation's request wired to the variables `variableFor` picks (null leaves a
-      // parameter alone). Null when a linked value can't be put into the request (reported in `unapplied`), or
-      // when `edit`, run on the wired request, returns false.
+      // parameter alone), and the inline path parameters wired to a variable of another name. Null when a linked
+      // value can't be put into the request (reported in `unapplied`), or when `edit`, run on the wired request,
+      // returns false.
       prepare = (op, variableFor, edit) => {
         if (!itemOf(op)) { return null; }
 
-        const item = _.cloneDeep(itemOf(op));
+        const item = _.cloneDeep(itemOf(op)),
+          renamedInline = {};
 
         disableOptionalParams(item, op, headerNames);
         delete item.response;
@@ -233,7 +245,11 @@ const _ = require('lodash'),
           const placed = variable && useVariable(item.request, param, variable, typeOf(op, param));
 
           if (!variable || placed === null) { return null; }
-          if (placed) { return variable; }
+          if (placed) {
+            if (isInline(op, param) && variable !== param.name) { renamedInline[param.name] = variable; }
+
+            return variable;
+          }
           unapplied.push({ operation: op.key, param, variable });
 
           return false;
@@ -241,16 +257,17 @@ const _ = require('lodash'),
 
         if (wired.includes(false) || (edit && !edit(item.request))) { return null; }
 
-        return { item, needs: _.compact(wired) };
+        return { item, needs: _.compact(wired), renamedInline };
       },
 
       // Numbered only once included, so left-out requests leave no gaps.
-      add = ({ item, needs }, stepId, label, test) => {
+      add = ({ item, needs, renamedInline }, stepId, label, test) => {
         item.id = `ct-${hash(stepId)}`;
         item.name = `${requests.length + 1}. ${label}`;
-        requests.push(withEvents(item, scripts.guard(_.zipObject(needs, needs.map((variable) => {
-          return inputs.has(variable) ? INPUT_REASON : SAVED_REASON;
-        })), needs.filter((variable) => { return inputs.has(variable); })), test));
+        requests.push(withEvents(item, scripts.overrideInlinePath(renamedInline).concat(scripts.guard(
+          _.zipObject(needs, needs.map((variable) => { return inputs.has(variable) ? INPUT_REASON : SAVED_REASON; })),
+          needs.filter((variable) => { return inputs.has(variable); })
+        )), test));
       },
 
       savesFor = (op) => {
@@ -282,7 +299,13 @@ const _ = require('lodash'),
     _.flatten(_.values(_.omit(flows, 'teardown'))).forEach(flowStep);
     _.forEach(flows.teardown, flowStep);
 
-    return { requests, unapplied: _.uniqWith(unapplied, _.isEqual) };
+    return {
+      requests,
+      unapplied: _.uniqWith(unapplied, _.isEqual),
+      inlinePathParams: _.uniq(_.flatMap(operations, (op) => {
+        return usesOf(op).filter(({ param }) => { return isInline(op, param); }).map(({ param }) => { return param.name; });
+      }))
+    };
   },
 
   /**
@@ -303,13 +326,24 @@ const _ = require('lodash'),
    */
   buildCollection = ({ collection, operations, links, flows, seed, headers = [] }) => {
     const source = headers.length ? applyHeaders(collection, headers) : collection,
-      { requests, unapplied } = buildRequests({ collection: source, operations, links, flows, headers }),
+      { requests, unapplied, inlinePathParams } = buildRequests({ collection: source, operations, links, flows,
+        headers }),
       info = Object.assign({}, source.info, { _postman_id: uuidFrom(seed) }),
       event = [{ listen: 'prerequest',
         script: { type: 'text/javascript', exec: scripts.generatedBlock(scripts.overrideFromEnvironment) } }]
-        .concat(source.event || []);
+        .concat(source.event || []),
+      // The converter keeps an inline path parameter's example in a collection variable. Each is linked here, so
+      // the example would count as a value saved or set (unless another variable, such as baseUrl, uses it).
+      variable = _.reject(source.variable, ({ key }) => {
+        return inlinePathParams.includes(key) && !_.some(source.variable, (other) => {
+          return other.key !== key && String(other.value).includes(`{{${key}}}`);
+        });
+      });
 
-    return { collection: Object.assign({}, source, { info, event, item: requests }), unapplied };
+    return {
+      collection: Object.assign({}, source, { info, event, item: requests }, source.variable ? { variable } : {}),
+      unapplied
+    };
   };
 
   /**

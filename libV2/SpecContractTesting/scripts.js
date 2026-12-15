@@ -136,6 +136,28 @@ module.exports = {
     );
   },
 
+  /**
+   * Pre-request: an environment value named after a path parameter written inline (before a custom method, as
+   * `{{personId}}:verify` for `{id}`) replaces it, as overrideFromEnvironment does for path variables.
+   *
+   * @param {Object} renamed - parameter name -> the variable written in its place
+   * @returns {String[]} exec lines
+   */
+  overrideInlinePath: (renamed) => {
+    return Object.keys(renamed).length ? [
+      '// Contract tests: an environment value named after an inline path parameter replaces it.',
+      `var contractInline = ${JSON.stringify(renamed)};`,
+      'Object.keys(contractInline).forEach(function (name) {',
+      '  var value = pm.environment.get(name);',
+      '',
+      '  if (value === undefined || value === null || value === "") { return; }',
+      '  pm.request.url.path = pm.request.url.path.map(function (segment) {',
+      '    return segment.split("{{" + contractInline[name] + "}}").join(String(value));',
+      '  });',
+      '});'
+    ] : [];
+  },
+
   expectSuccess: ['', 'pm.test("Request | Succeeds (2xx)", function () {',
     `  pm.expect(pm.response.code, ${RECEIVED}).to.be.within(200, 299);`, '});'],
 

@@ -37,7 +37,10 @@ export. Collection generation itself is unchanged; this is a pure post-step.
 1. **Validate.** `result: true`, non-empty `extractedTypes`, at least one script with `CONTRACT_TEST_MARKER`,
    valid `headers` and `exclude`. Otherwise `{ result: false, reason }`.
 2. **Operations.** `listOperations` reads `extractedTypes` (`method/path` keys, JSON-string schemas) and
-   matches each to its request in the collection.
+   matches each to its request in the collection (an OAS 3.2 custom method by its exact case, `Purge`). Schemas
+   composed with `allOf` are read as one object (`mergeAllOf`); a path parameter `extractedTypes` leaves out
+   (no type: `schema: {}`, an enum) is taken from the path template; the body the request sends is kept, to
+   tell which nested fields it has.
 3. **Exclude.** Operations matching an `exclude` entry are removed before anything else.
 4. **Link.** `link` names every consumed value and finds the response field that fills it (see Links).
 5. **Order.** `buildFlows` builds the run order from the links.
@@ -82,17 +85,20 @@ export. Collection generation itself is unchanged; this is a pure post-step.
 ## Links (`links.js`)
 
 **Consumed values:** path parameters; required query and header parameters with an identifier-like name
-(ending in `id`, `key`, `uuid`, `ref`, `slug`, `code` or `handle`), except headers the caller sends with
-`headers`; request body fields ending in `id` at any depth, as pointers where a `*` segment is every item of an
-array (`/ownerId`, `/owner/accountId`, `/*/collectionId`). A nested bare `id` is left out, since its name doesn't
-say what it identifies. Other parameters keep the spec's example.
+(ending in the word `id`, `key`, `uuid`, `ref`, `slug`, `code` or `handle`: `ownerId`, `owner_id`, `X-Api-Key`,
+but not `paid` or `valid`; `endsWithWord`), except headers the caller sends with `headers`; request body fields
+ending in the word `id` or `uuid`, as pointers where a `*` segment is every item of an array (`/ownerId`,
+`/owner/accountId`, `/*/collectionId`). A top-level body field always counts (it's added when the example lacks
+it); a nested one only where the body the request sends has its parent, at any depth. A nested bare `id` is
+left out, since its name doesn't say what it identifies. Other parameters keep the spec's example.
 
 **Variable names:** the parameter's name as written. A bare `{id}` is named after the resource it belongs to
 (`/specifications/{id}` -> `specificationId`), headers are camel-cased (`X-Tenant-Id` -> `xTenantId`).
 Consumers with the same variable name share one variable: naming is assumed consistent across the spec.
 
-**Produced fields:** top-level scalar fields of every 2xx response, as JSON pointers, after `unwrap`. Arrays
-and maps produce nothing. Deletes produce nothing.
+**Produced fields:** top-level scalar fields of every 2xx response, as JSON pointers, after `unwrap`. An `id` (or
+`<resource>Id`) beside a wrapper-named field is the response's own (`{ id, content: { ... } }`), so it counts too,
+first. Arrays and maps produce nothing. Deletes produce nothing.
 
 **Candidates** for a variable, best first:
 
@@ -124,8 +130,11 @@ its value, e.g. as an environment variable. It isn't declared in the collection.
    one; `dropUnorderedConsumers` reports the links this breaks in `errors`. Resources with no edges follow,
    alphabetically.
 3. **Within a resource:** by `ROLE_RANK`, then path, then method.
-4. **Teardown.** Deletes are taken out of each resource's steps and placed last, in reverse resource order, so children
-   go before parents. Each delete is followed by the resource's read with the variant `:expect-404`.
+4. **Teardown.** Every `DELETE` is taken out of its resource's steps and placed last, in reverse resource order, so
+   children go before parents; a resource also waits for those under its paths (`/parents/{parentId}/children`),
+   even when no value links them. Within a resource, deeper paths first: a singleton (`/users/{userId}/avatar`),
+   then the item (`/users/{userId}`), then the collection (`/users`). A delete of an item is followed by the read
+   at its path, with the variant `:expect-404`.
 
 The result is `flows`: resource -> step ids (`operationId` or `operationId:expect-404`), plus `teardown`.
 It's used internally. Spec order is never used anywhere.
@@ -136,7 +145,7 @@ Requests are emitted in two phases, numbered `1.`, `2.`, ... only once included 
 
 1. **Requests**, every resource in order. Each step keeps the converter's contract test script (below), asserts
    `Request | Succeeds (2xx)` and saves the values later steps need.
-2. **Teardown**: deletes, each followed by a read expecting 404 (`deleted_<variable>`).
+2. **Teardown**: deletes, an item's followed by the read at its path expecting 404 (`deleted_<variable>`).
 
 **The converter's contract test script** (`libV2/CollectionGeneration/contractTests.js`, #977) comes with every
 request step. All checks are generated there:
@@ -164,16 +173,18 @@ which is reported in `errors`. Every path parameter is linked or an input, so no
 made-up id.
 
 **Wiring** (`useVariable`): path variables, or an inline `{{name}}` before a custom method; query and header
-entries (enabling the `<x>Type` sibling of a wired `<x>Id`); JSON body fields (non-string types unquoted): a
+entries (enabling the `<x>Type` sibling of a wired `<x>Id`); JSON body fields (non-string types unquoted; OAS 3.1
+`[string, null]` is a string): a
 top-level field is added if the example lacks it, a nested one is filled only where the example has its parent,
 in every item of an array, alongside unquoted placeholders from earlier links; form bodies (`urlencoded`, `formdata`), top-level fields only. Optional query and header parameters are disabled unless a link fills
-them.
+them (query parameter names matched exactly, header names in any case).
 
 **Scripts** (`scripts.js`):
 
 | Script | Where | Does |
 |---|---|---|
 | `overrideFromEnvironment` | collection pre-request | Replaces every value a request sends whose exact name has a non-empty environment value (see Environment overrides) |
+| `overrideInlinePath` | pre-request | For an inline path parameter wired to a variable of another name (`{id}` as `{{personId}}:verify`), an environment value named after the parameter replaces it |
 | `guard` | pre-request | Skips the request with a reason if a variable it still uses is undefined, null or empty (`0` counts as set); a missing input also fails `Request | <variable> is set` |
 | `save` | test | On any 2xx, saves each value from the body: one `saveFromResponse("<variable>", "<path>")` line per value |
 | `expectSuccess` | test | `Request | Succeeds (2xx)` |
@@ -189,7 +200,8 @@ from the schema (strings become `"string"`, numbers are random). This module onl
 **Other output details:** `headers` are sent on every request, replacing same-named spec headers; credential
 headers replace the spec's auth, and the credential checks remove or replace them. Item ids are `ct-${hash(stepId)}`. `info._postman_id` is derived from the spec hash.
 Request and response content is left exactly as the converter produced it. Neither inputs nor values saved
-during the run are declared as collection variables.
+during the run are declared as collection variables: the converter's collection variable holding an inline path
+parameter's example is removed (unless another variable, such as `baseUrl`, uses it).
 
 ## API
 
@@ -262,8 +274,8 @@ was run (`errors`, missing inputs or auth values).
 ## Environment overrides
 
 A value set in the environment replaces every value a request sends whose name is exactly the variable's, as written
-in the request: a path variable (`id`), an enabled query parameter or header (`containerId`, `X-Tenant-Id`, case
-included), a form field, or a JSON body field at any depth (`ownerId`). It applies whether the value would be
+in the request: a path variable (`id`, inline before a custom method too), an enabled query parameter or header
+(`containerId`, `X-Tenant-Id`, case included), a form field, or a JSON body field at any depth (`ownerId`). It applies whether the value would be
 chained or sent as the spec's example.
 
 - **Exact names only,** never the derived names linking uses: `id` is not `specificationId`, and `X-Tenant-Id` is not
@@ -345,6 +357,7 @@ The CLI does the rest (`lib/commands/spec/contract-collection.ts`):
 - Ids from a `Location` header, creating with `PUT` and a client-chosen id, async `202` polling.
 - Auth in a query string or cookie; XML bodies.
 - Flagging ambiguous links (a tie decided alphabetically) for review.
+- A create that returns its id at different paths for different 2xx statuses: one path is saved for all.
 - Overriding a link.
 - In postman-cli: a Jest-style reporter, a read-only mode.
 - A corpus run (e.g. APIs.guru) measuring crashes, coverage, ambiguity and precision against declared `links`.
