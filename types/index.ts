@@ -107,6 +107,40 @@ export interface CollectionResult extends BaseResult {
   conversionIssues?: ConversionIssue[];
 }
 
+export interface ContractTestResult extends CollectionResult {
+  summary?: {
+
+    /** Operations left out by `exclude`. */
+    excluded: string[];
+
+    /**
+     * Values passed between requests: `{ variable, producer: { operation, value }, consumers }`, where
+     * `value` is a `$response.body#` pointer and each consumer is `{ operation, param }`.
+     */
+    links: object[];
+
+    /**
+     * Values no response returns: `{ variable, consumers }`. The caller supplies them, e.g. as environment
+     * variables; a request that needs a missing one is skipped at run time and fails a check.
+     */
+    inputs: object[];
+
+    /**
+     * Values the requests' auth needs, one entry per auth: `{ auth, in, name, variables, requests }`, e.g.
+     * `{ auth: 'apikey', in: 'header', name: 'X-Api-Key', variables: ['apiKey'], requests: 31 }`. The caller
+     * supplies them, e.g. as environment variables. Empty when credential headers replace the spec's auth.
+     */
+    credentials: object[];
+
+    /**
+     * What keeps the collection from running as generated: an `exclude` entry that matches nothing, a value
+     * whose producer cannot run before its consumer (a dependency cycle), or a value a request body has no
+     * place for.
+     */
+    errors: string[];
+  };
+}
+
 export interface BundleResult extends BaseResult {
   output?: {
     type: string;
@@ -257,6 +291,22 @@ export interface Options {
 /**
  * Sync options for collection synchronization
  */
+/**
+ * Options for generating the spec contract-test collection
+ */
+export interface ContractTestOptions {
+
+  /** Operations not to run, as `METHOD /path`, where `*` matches anything: `DELETE /pets/{petId}`, `* /x/*`. */
+  exclude?: string[];
+
+  /**
+   * Headers sent on every request, replacing same-named headers from the spec. Without a value, the value is
+   * `{{camelCase(name)}}`. Credential headers (Authorization, Proxy-Authorization, Cookie, or a name with token,
+   * key, secret, session or auth) replace the spec's own auth, and the credential checks remove or replace them.
+   */
+  headers?: Array<{ name: string; value?: string }>;
+}
+
 export interface SyncOptions {
 
   /** Whether to sync response examples from the OpenAPI specification */
