@@ -1,0 +1,492 @@
+{
+  "name": "should handle postman variables in collection request url",
+  "specificationType": "OPENAPI:3.0",
+  "source": {
+    "fixture": "OpenAPI3/shouldHandlePostmanVariablesInUrl",
+    "serviceCommit": "0891be98"
+  },
+  "transforms": [],
+  "syncOptions": {},
+  "syncAllCollectionVariables": false,
+  "stored": {
+    "id": "000000000000000000000001",
+    "name": "URL variable resolution",
+    "description": "",
+    "$kind": "collection",
+    "variables": [
+      {
+        "key": "baseUrl",
+        "value": "{{baseUrl}}",
+        "secret": false
+      }
+    ],
+    "items": [
+      {
+        "name": "Get space craft",
+        "url": "{{baseUrl}}/spacecrafts/{{spaceCraft}}",
+        "method": "GET",
+        "headers": [],
+        "$kind": "http-request",
+        "examples": [],
+        "settings": {},
+        "id": "000000000000000000000002"
+      },
+      {
+        "name": "Create spacecraft - updated",
+        "url": "{{baseUrl}}/spacecrafts/{{spacecraft1}}",
+        "method": "POST",
+        "headers": [],
+        "$kind": "http-request",
+        "examples": [],
+        "settings": {},
+        "id": "000000000000000000000003"
+      },
+      {
+        "name": "Update spacecraft - 1",
+        "url": "{{baseUrl}}/spacecrafts/:id",
+        "method": "PUT",
+        "headers": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "pathVariables": [
+          {
+            "key": "id",
+            "value": "<string>",
+            "description": "The unique identifier of the spacecraft"
+          }
+        ],
+        "auth": {
+          "credentials": [
+            {
+              "key": "key",
+              "value": "X-Api-Key"
+            },
+            {
+              "key": "value",
+              "value": "{{apiKey}}"
+            },
+            {
+              "key": "in",
+              "value": "header"
+            }
+          ],
+          "type": "apikey"
+        },
+        "$kind": "http-request",
+        "examples": [],
+        "settings": {},
+        "id": "000000000000000000000004"
+      },
+      {
+        "name": "Update partial spacecraft",
+        "url": "{{baseUrl}}/spacecrafts/:sid",
+        "method": "PATCH",
+        "headers": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "pathVariables": [
+          {
+            "key": "sid",
+            "value": "<string>",
+            "description": "The unique identifier of the spacecraft"
+          }
+        ],
+        "auth": {
+          "credentials": [
+            {
+              "key": "key",
+              "value": "X-Api-Key"
+            },
+            {
+              "key": "value",
+              "value": "{{apiKey}}"
+            },
+            {
+              "key": "in",
+              "value": "header"
+            }
+          ],
+          "type": "apikey"
+        },
+        "$kind": "http-request",
+        "examples": [],
+        "settings": {},
+        "id": "000000000000000000000005"
+      }
+    ]
+  },
+  "latest": {
+    "name": "New Collection",
+    "description": "",
+    "$kind": "collection",
+    "variables": [
+      {
+        "key": "baseUrl",
+        "value": "{{baseUrl}}",
+        "secret": false
+      }
+    ],
+    "scripts": [],
+    "items": [
+      {
+        "name": "Get space craft",
+        "description": "",
+        "url": "{{baseUrl}}/spacecrafts/:spaceCraft",
+        "method": "GET",
+        "queryParams": [],
+        "pathVariables": [
+          {
+            "key": "spaceCraft",
+            "value": "<string>",
+            "disabled": false,
+            "$type": "{\"type\":\"object\",\"properties\":{\"value\":{\"type\":\"string\",\"default\":\"<string>\"}},\"required\":[\"value\"]}"
+          }
+        ],
+        "body": {
+          "type": "text",
+          "content": ""
+        },
+        "$kind": "http-request",
+        "examples": [],
+        "settings": {},
+        "scripts": []
+      },
+      {
+        "name": "Create spacecraft - updated",
+        "description": "",
+        "url": "{{baseUrl}}/spacecrafts/:spaceCraft",
+        "method": "POST",
+        "queryParams": [],
+        "pathVariables": [
+          {
+            "key": "spaceCraft",
+            "value": "<string>",
+            "disabled": false,
+            "$type": "{\"type\":\"object\",\"properties\":{\"value\":{\"type\":\"string\",\"default\":\"<string>\"}},\"required\":[\"value\"]}"
+          }
+        ],
+        "body": {
+          "type": "text",
+          "content": ""
+        },
+        "$kind": "http-request",
+        "examples": [],
+        "settings": {},
+        "scripts": []
+      },
+      {
+        "name": "Update spacecraft - 1",
+        "description": "",
+        "url": "{{baseUrl}}/spacecrafts/:spaceCraft",
+        "method": "PUT",
+        "queryParams": [],
+        "pathVariables": [
+          {
+            "key": "spaceCraft",
+            "value": "<string>",
+            "disabled": false,
+            "$type": "{\"type\":\"object\",\"properties\":{\"value\":{\"type\":\"string\",\"default\":\"<string>\"}},\"required\":[\"value\"]}"
+          }
+        ],
+        "body": {
+          "type": "text",
+          "content": ""
+        },
+        "auth": {
+          "credentials": [
+            {
+              "key": "key",
+              "value": "X-Api-Key"
+            },
+            {
+              "key": "value",
+              "value": "{{apiKey}}"
+            },
+            {
+              "key": "in",
+              "value": "header"
+            }
+          ],
+          "type": "apikey"
+        },
+        "$kind": "http-request",
+        "examples": [],
+        "settings": {},
+        "scripts": []
+      },
+      {
+        "name": "Update partial spacecraft",
+        "description": "",
+        "url": "{{baseUrl}}/spacecrafts/:spaceCraft",
+        "method": "PATCH",
+        "queryParams": [],
+        "pathVariables": [
+          {
+            "key": "spaceCraft",
+            "value": "<string>",
+            "disabled": false,
+            "$type": "{\"type\":\"object\",\"properties\":{\"value\":{\"type\":\"string\",\"default\":\"<string>\"}},\"required\":[\"value\"]}"
+          }
+        ],
+        "body": {
+          "type": "text",
+          "content": ""
+        },
+        "auth": {
+          "credentials": [
+            {
+              "key": "key",
+              "value": "X-Api-Key"
+            },
+            {
+              "key": "value",
+              "value": "{{apiKey}}"
+            },
+            {
+              "key": "in",
+              "value": "header"
+            }
+          ],
+          "type": "apikey"
+        },
+        "$kind": "http-request",
+        "examples": [
+          {
+            "name": "success",
+            "$kind": "http-example",
+            "request": {
+              "url": "{{baseUrl}}/spacecrafts/:spaceCraft",
+              "method": "PATCH",
+              "headers": [
+                {
+                  "key": "X-Api-Key",
+                  "value": "<API Key>",
+                  "description": "Added as a part of security scheme: apikey"
+                }
+              ],
+              "queryParams": [],
+              "pathVariables": [
+                {
+                  "key": "spaceCraft",
+                  "value": "<string>",
+                  "disabled": false
+                }
+              ],
+              "body": {
+                "type": "text",
+                "content": ""
+              }
+            },
+            "response": {
+              "statusCode": 200,
+              "statusText": "OK",
+              "headers": [],
+              "body": {
+                "type": "text",
+                "content": ""
+              }
+            }
+          }
+        ],
+        "settings": {},
+        "scripts": []
+      }
+    ]
+  },
+  "expected": {
+    "name": "URL variable resolution",
+    "description": "",
+    "$kind": "collection",
+    "variables": [
+      {
+        "key": "baseUrl",
+        "value": "{{baseUrl}}",
+        "secret": false
+      }
+    ],
+    "scripts": [],
+    "items": [
+      {
+        "name": "Get space craft",
+        "description": "",
+        "url": "{{baseUrl}}/spacecrafts/:spaceCraft",
+        "method": "GET",
+        "queryParams": [],
+        "pathVariables": [
+          {
+            "key": "spaceCraft",
+            "value": "{{spaceCraft}}",
+            "disabled": false,
+            "$type": "{\"type\":\"object\",\"properties\":{\"value\":{\"type\":\"string\",\"default\":\"<string>\"}},\"required\":[\"value\"]}"
+          }
+        ],
+        "body": {
+          "type": "text",
+          "content": ""
+        },
+        "$kind": "http-request",
+        "examples": [],
+        "settings": {},
+        "scripts": []
+      },
+      {
+        "name": "Create spacecraft - updated",
+        "description": "",
+        "url": "{{baseUrl}}/spacecrafts/:spaceCraft",
+        "method": "POST",
+        "queryParams": [],
+        "pathVariables": [
+          {
+            "key": "spaceCraft",
+            "value": "{{spacecraft1}}",
+            "disabled": false,
+            "$type": "{\"type\":\"object\",\"properties\":{\"value\":{\"type\":\"string\",\"default\":\"<string>\"}},\"required\":[\"value\"]}"
+          }
+        ],
+        "body": {
+          "type": "text",
+          "content": ""
+        },
+        "$kind": "http-request",
+        "examples": [],
+        "settings": {},
+        "scripts": []
+      },
+      {
+        "name": "Update spacecraft - 1",
+        "description": "",
+        "url": "{{baseUrl}}/spacecrafts/:spaceCraft",
+        "method": "PUT",
+        "headers": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "queryParams": [],
+        "pathVariables": [
+          {
+            "key": "spaceCraft",
+            "value": "<string>",
+            "disabled": false,
+            "$type": "{\"type\":\"object\",\"properties\":{\"value\":{\"type\":\"string\",\"default\":\"<string>\"}},\"required\":[\"value\"]}"
+          }
+        ],
+        "body": {
+          "type": "text",
+          "content": ""
+        },
+        "auth": {
+          "credentials": [
+            {
+              "key": "key",
+              "value": "X-Api-Key"
+            },
+            {
+              "key": "value",
+              "value": "{{apiKey}}"
+            },
+            {
+              "key": "in",
+              "value": "header"
+            }
+          ],
+          "type": "apikey"
+        },
+        "$kind": "http-request",
+        "examples": [],
+        "settings": {},
+        "scripts": []
+      },
+      {
+        "name": "Update partial spacecraft",
+        "description": "",
+        "url": "{{baseUrl}}/spacecrafts/:spaceCraft",
+        "method": "PATCH",
+        "headers": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "queryParams": [],
+        "pathVariables": [
+          {
+            "key": "spaceCraft",
+            "value": "<string>",
+            "disabled": false,
+            "$type": "{\"type\":\"object\",\"properties\":{\"value\":{\"type\":\"string\",\"default\":\"<string>\"}},\"required\":[\"value\"]}"
+          }
+        ],
+        "body": {
+          "type": "text",
+          "content": ""
+        },
+        "auth": {
+          "credentials": [
+            {
+              "key": "key",
+              "value": "X-Api-Key"
+            },
+            {
+              "key": "value",
+              "value": "{{apiKey}}"
+            },
+            {
+              "key": "in",
+              "value": "header"
+            }
+          ],
+          "type": "apikey"
+        },
+        "$kind": "http-request",
+        "examples": [
+          {
+            "name": "success",
+            "$kind": "http-example",
+            "request": {
+              "url": "{{baseUrl}}/spacecrafts/:spaceCraft",
+              "method": "PATCH",
+              "headers": [
+                {
+                  "key": "X-Api-Key",
+                  "value": "<API Key>",
+                  "description": "Added as a part of security scheme: apikey"
+                }
+              ],
+              "queryParams": [],
+              "pathVariables": [
+                {
+                  "key": "spaceCraft",
+                  "value": "<string>",
+                  "disabled": false
+                }
+              ],
+              "body": {
+                "type": "text",
+                "content": ""
+              }
+            },
+            "response": {
+              "statusCode": 200,
+              "statusText": "OK",
+              "headers": [],
+              "body": {
+                "type": "text",
+                "content": ""
+              }
+            }
+          }
+        ],
+        "settings": {},
+        "scripts": []
+      }
+    ]
+  }
+}

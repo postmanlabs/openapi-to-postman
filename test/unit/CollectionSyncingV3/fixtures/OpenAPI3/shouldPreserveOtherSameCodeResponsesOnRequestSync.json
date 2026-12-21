@@ -1,0 +1,407 @@
+{
+  "name": "should map the request to the first same-code response and preserve the other same-code responses on sync",
+  "specificationType": "OPENAPI:3.0",
+  "source": {
+    "fixture": "OpenAPI3/shouldPreserveOtherSameCodeResponsesOnRequestSync",
+    "serviceCommit": "0891be98"
+  },
+  "transforms": [
+    "v2-only-raw-header-family-dropped"
+  ],
+  "syncOptions": {
+    "syncExamples": true
+  },
+  "syncAllCollectionVariables": false,
+  "stored": {
+    "id": "000000000000000000000001",
+    "name": "Sync options test",
+    "description": "",
+    "$kind": "collection",
+    "variables": [
+      {
+        "key": "baseUrl",
+        "value": "https://api.example.com",
+        "secret": false
+      }
+    ],
+    "items": [
+      {
+        "name": "users",
+        "$kind": "collection",
+        "items": [
+          {
+            "name": "{id}",
+            "$kind": "collection",
+            "items": [
+              {
+                "name": "Get user by ID",
+                "url": "{{baseUrl}}/users/:id",
+                "method": "POST",
+                "headers": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "pathVariables": [
+                  {
+                    "key": "id",
+                    "value": "user123"
+                  }
+                ],
+                "body": {
+                  "type": "json",
+                  "content": "{\n  \"requestId\": \"req-1\",\n  \"info\": \"Initial request body example\"\n}"
+                },
+                "$kind": "http-request",
+                "examples": [
+                  {
+                    "name": "User found",
+                    "$kind": "http-example",
+                    "request": {
+                      "url": "{{baseUrl}}/users/:id",
+                      "method": "POST",
+                      "headers": [
+                        {
+                          "key": "Accept",
+                          "value": "application/json"
+                        }
+                      ],
+                      "queryParams": [],
+                      "pathVariables": [
+                        {
+                          "key": "id",
+                          "value": "user123"
+                        }
+                      ],
+                      "body": {
+                        "type": "json",
+                        "content": "{\n  \"requestId\": \"req-A\",\n  \"info\": \"First 200 request\"\n}"
+                      }
+                    },
+                    "response": {
+                      "statusCode": 200,
+                      "statusText": "OK",
+                      "headers": [
+                        {
+                          "key": "Content-Type",
+                          "value": "application/json"
+                        }
+                      ],
+                      "body": {
+                        "type": "json",
+                        "content": "{\n  \"id\": \"user123\",\n  \"name\": \"John Doe\"\n}"
+                      }
+                    },
+                    "id": "000000000000000000000005"
+                  },
+                  {
+                    "name": "Cached user",
+                    "$kind": "http-example",
+                    "request": {
+                      "url": "{{baseUrl}}/users/:id",
+                      "method": "POST",
+                      "headers": [
+                        {
+                          "key": "Accept",
+                          "value": "application/json"
+                        }
+                      ],
+                      "queryParams": [],
+                      "pathVariables": [
+                        {
+                          "key": "id",
+                          "value": "user123"
+                        }
+                      ],
+                      "body": {
+                        "type": "json",
+                        "content": "{\n  \"requestId\": \"req-B\",\n  \"info\": \"Second 200 request\"\n}"
+                      }
+                    },
+                    "response": {
+                      "statusCode": 200,
+                      "statusText": "OK",
+                      "headers": [
+                        {
+                          "key": "Content-Type",
+                          "value": "application/json"
+                        }
+                      ],
+                      "body": {
+                        "type": "json",
+                        "content": "{\n  \"id\": \"user999\",\n  \"name\": \"Cached User\"\n}"
+                      }
+                    },
+                    "id": "000000000000000000000006"
+                  }
+                ],
+                "settings": {},
+                "id": "000000000000000000000004"
+              }
+            ],
+            "id": "000000000000000000000003"
+          }
+        ],
+        "id": "000000000000000000000002"
+      }
+    ]
+  },
+  "latest": {
+    "name": "New Collection",
+    "description": "",
+    "$kind": "collection",
+    "variables": [
+      {
+        "key": "baseUrl",
+        "value": "https://api.example.com",
+        "secret": false
+      }
+    ],
+    "scripts": [],
+    "items": [
+      {
+        "name": "users",
+        "description": "",
+        "$kind": "collection",
+        "scripts": [],
+        "items": [
+          {
+            "name": "{id}",
+            "description": "",
+            "$kind": "collection",
+            "scripts": [],
+            "items": [
+              {
+                "name": "Get user by ID",
+                "description": "",
+                "url": "{{baseUrl}}/users/:id",
+                "method": "POST",
+                "headers": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "queryParams": [],
+                "pathVariables": [
+                  {
+                    "key": "id",
+                    "value": "user123",
+                    "disabled": false,
+                    "$type": "{\"type\":\"object\",\"properties\":{\"value\":{\"type\":\"string\"}},\"required\":[\"value\"]}"
+                  }
+                ],
+                "body": {
+                  "type": "json",
+                  "content": "{\n  \"requestId\": \"req-2\",\n  \"info\": \"final request body example\"\n}"
+                },
+                "$kind": "http-request",
+                "examples": [
+                  {
+                    "name": "User found",
+                    "$kind": "http-example",
+                    "request": {
+                      "url": "{{baseUrl}}/users/:id",
+                      "method": "POST",
+                      "headers": [
+                        {
+                          "key": "Content-Type",
+                          "value": "application/json"
+                        },
+                        {
+                          "key": "Accept",
+                          "value": "application/json"
+                        }
+                      ],
+                      "queryParams": [],
+                      "pathVariables": [
+                        {
+                          "key": "id",
+                          "value": "user123",
+                          "disabled": false
+                        }
+                      ],
+                      "body": {
+                        "type": "json",
+                        "content": "{\n  \"requestId\": \"req-2\",\n  \"info\": \"final request body example\"\n}"
+                      }
+                    },
+                    "response": {
+                      "statusCode": 200,
+                      "statusText": "OK",
+                      "headers": [
+                        {
+                          "key": "Content-Type",
+                          "value": "application/json"
+                        }
+                      ],
+                      "body": {
+                        "type": "json",
+                        "content": "{\n  \"id\": \"user123\",\n  \"name\": \"John Doe\"\n}"
+                      }
+                    }
+                  }
+                ],
+                "settings": {},
+                "scripts": []
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "expected": {
+    "name": "Sync options test",
+    "description": "",
+    "$kind": "collection",
+    "variables": [
+      {
+        "key": "baseUrl",
+        "value": "https://api.example.com",
+        "secret": false
+      }
+    ],
+    "scripts": [],
+    "items": [
+      {
+        "name": "users",
+        "description": "",
+        "$kind": "collection",
+        "scripts": [],
+        "items": [
+          {
+            "name": "{id}",
+            "description": "",
+            "$kind": "collection",
+            "scripts": [],
+            "items": [
+              {
+                "name": "Get user by ID",
+                "description": "",
+                "url": "{{baseUrl}}/users/:id",
+                "method": "POST",
+                "headers": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "queryParams": [],
+                "pathVariables": [
+                  {
+                    "key": "id",
+                    "value": "user123",
+                    "disabled": false,
+                    "$type": "{\"type\":\"object\",\"properties\":{\"value\":{\"type\":\"string\"}},\"required\":[\"value\"]}"
+                  }
+                ],
+                "body": {
+                  "type": "json",
+                  "content": "{\n  \"requestId\": \"req-2\",\n  \"info\": \"final request body example\"\n}"
+                },
+                "$kind": "http-request",
+                "examples": [
+                  {
+                    "name": "User found",
+                    "$kind": "http-example",
+                    "request": {
+                      "url": "{{baseUrl}}/users/:id",
+                      "method": "POST",
+                      "headers": [
+                        {
+                          "key": "Content-Type",
+                          "value": "application/json"
+                        },
+                        {
+                          "key": "Accept",
+                          "value": "application/json"
+                        }
+                      ],
+                      "queryParams": [],
+                      "pathVariables": [
+                        {
+                          "key": "id",
+                          "value": "user123",
+                          "disabled": false
+                        }
+                      ],
+                      "body": {
+                        "type": "json",
+                        "content": "{\n  \"requestId\": \"req-2\",\n  \"info\": \"final request body example\"\n}"
+                      }
+                    },
+                    "response": {
+                      "statusCode": 200,
+                      "statusText": "OK",
+                      "headers": [
+                        {
+                          "key": "Content-Type",
+                          "value": "application/json"
+                        }
+                      ],
+                      "body": {
+                        "type": "json",
+                        "content": "{\n  \"id\": \"user123\",\n  \"name\": \"John Doe\"\n}"
+                      }
+                    }
+                  },
+                  {
+                    "name": "Cached user",
+                    "$kind": "http-example",
+                    "request": {
+                      "url": "{{baseUrl}}/users/:id",
+                      "method": "POST",
+                      "headers": [
+                        {
+                          "key": "Accept",
+                          "value": "application/json"
+                        }
+                      ],
+                      "queryParams": [],
+                      "pathVariables": [
+                        {
+                          "key": "id",
+                          "value": "user123"
+                        }
+                      ],
+                      "body": {
+                        "type": "json",
+                        "content": "{\n  \"requestId\": \"req-B\",\n  \"info\": \"Second 200 request\"\n}"
+                      }
+                    },
+                    "response": {
+                      "statusCode": 200,
+                      "statusText": "OK",
+                      "headers": [
+                        {
+                          "key": "Content-Type",
+                          "value": "application/json"
+                        }
+                      ],
+                      "body": {
+                        "type": "json",
+                        "content": "{\n  \"id\": \"user999\",\n  \"name\": \"Cached User\"\n}"
+                      }
+                    }
+                  }
+                ],
+                "settings": {},
+                "scripts": []
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

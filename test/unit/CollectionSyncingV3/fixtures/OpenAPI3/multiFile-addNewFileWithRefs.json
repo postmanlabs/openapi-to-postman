@@ -1,0 +1,645 @@
+{
+  "name": "should handle adding new file with references to existing components",
+  "specificationType": "OPENAPI:3.0",
+  "source": {
+    "fixture": "OpenAPI3/multiFileSpecs/addNewFileWithRefs",
+    "serviceCommit": "0891be98"
+  },
+  "transforms": [
+    "v2-only-raw-header-family-dropped"
+  ],
+  "syncOptions": {},
+  "syncAllCollectionVariables": false,
+  "stored": {
+    "id": "000000000000000000000001",
+    "name": "New Collection",
+    "description": "Testing adding new files with references",
+    "$kind": "collection",
+    "variables": [
+      {
+        "key": "baseUrl",
+        "value": "/",
+        "secret": false
+      }
+    ],
+    "items": [
+      {
+        "name": "pets",
+        "$kind": "collection",
+        "items": [
+          {
+            "name": "List all pets",
+            "url": "{{baseUrl}}/pets?limit=<integer>",
+            "method": "GET",
+            "headers": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "queryParams": [
+              {
+                "key": "limit",
+                "value": "<integer>",
+                "description": "How many items to return at one time (max 100)"
+              }
+            ],
+            "$kind": "http-request",
+            "examples": [
+              {
+                "name": "A paged array of pets",
+                "$kind": "http-example",
+                "request": {
+                  "url": "{{baseUrl}}/pets?limit=<integer>",
+                  "method": "GET",
+                  "headers": [
+                    {
+                      "key": "Accept",
+                      "value": "application/json"
+                    }
+                  ],
+                  "queryParams": [
+                    {
+                      "key": "limit",
+                      "value": "<integer>",
+                      "description": "How many items to return at one time (max 100)"
+                    }
+                  ],
+                  "pathVariables": [],
+                  "body": {
+                    "type": "none"
+                  }
+                },
+                "response": {
+                  "statusCode": 200,
+                  "statusText": "OK",
+                  "headers": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": {
+                    "type": "json",
+                    "content": "{\n  \"id\": \"<long>\",\n  \"name\": \"<string>\",\n  \"tag\": \"<string>\"\n}"
+                  }
+                },
+                "id": "000000000000000000000004"
+              }
+            ],
+            "id": "000000000000000000000003"
+          },
+          {
+            "name": "Create a pet",
+            "url": "{{baseUrl}}/pets",
+            "method": "POST",
+            "headers": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "type": "json",
+              "content": "{\n  \"id\": \"<long>\",\n  \"name\": \"<string>\",\n  \"tag\": \"<string>\"\n}"
+            },
+            "$kind": "http-request",
+            "examples": [
+              {
+                "name": "Pet created successfully",
+                "$kind": "http-example",
+                "request": {
+                  "url": "{{baseUrl}}/pets",
+                  "method": "POST",
+                  "headers": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    },
+                    {
+                      "key": "Accept",
+                      "value": "application/json"
+                    }
+                  ],
+                  "queryParams": [],
+                  "pathVariables": [],
+                  "body": {
+                    "type": "json",
+                    "content": "{\n  \"id\": \"<long>\",\n  \"name\": \"<string>\",\n  \"tag\": \"<string>\"\n}"
+                  }
+                },
+                "response": {
+                  "statusCode": 201,
+                  "statusText": "Created",
+                  "headers": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": {
+                    "type": "json",
+                    "content": "{\n  \"id\": \"<long>\",\n  \"name\": \"<string>\",\n  \"tag\": \"<string>\"\n}"
+                  }
+                },
+                "id": "000000000000000000000006"
+              }
+            ],
+            "id": "000000000000000000000005"
+          }
+        ],
+        "id": "000000000000000000000002"
+      }
+    ]
+  },
+  "latest": {
+    "name": "New Collection",
+    "description": "Testing adding new files with references",
+    "$kind": "collection",
+    "variables": [
+      {
+        "key": "baseUrl",
+        "value": "/",
+        "secret": false
+      }
+    ],
+    "scripts": [],
+    "items": [
+      {
+        "name": "pets",
+        "description": "",
+        "$kind": "collection",
+        "scripts": [],
+        "items": [
+          {
+            "name": "List all pets",
+            "description": "",
+            "url": "{{baseUrl}}/pets?limit=<integer>",
+            "method": "GET",
+            "headers": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "queryParams": [
+              {
+                "key": "limit",
+                "value": "<integer>",
+                "description": "How many items to return at one time (max 100)",
+                "disabled": false,
+                "$type": "{\"type\":\"object\",\"properties\":{\"value\":{\"type\":\"integer\",\"format\":\"int32\",\"default\":\"<integer>\"}}}"
+              }
+            ],
+            "pathVariables": [],
+            "body": {
+              "type": "text",
+              "content": ""
+            },
+            "$kind": "http-request",
+            "examples": [
+              {
+                "name": "A paged array of pets",
+                "$kind": "http-example",
+                "request": {
+                  "url": "{{baseUrl}}/pets?limit=<integer>",
+                  "method": "GET",
+                  "headers": [
+                    {
+                      "key": "Accept",
+                      "value": "application/json"
+                    }
+                  ],
+                  "queryParams": [
+                    {
+                      "key": "limit",
+                      "value": "<integer>",
+                      "description": "How many items to return at one time (max 100)",
+                      "disabled": false
+                    }
+                  ],
+                  "pathVariables": [],
+                  "body": {
+                    "type": "text",
+                    "content": ""
+                  }
+                },
+                "response": {
+                  "statusCode": 200,
+                  "statusText": "OK",
+                  "headers": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": {
+                    "type": "json",
+                    "content": "{\n  \"id\": \"<long>\",\n  \"name\": \"<string>\",\n  \"tag\": \"<string>\"\n}",
+                    "$type": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"id\": {\n      \"type\": \"integer\",\n      \"format\": \"int64\"\n    },\n    \"name\": {\n      \"type\": \"string\"\n    },\n    \"tag\": {\n      \"type\": \"string\"\n    }\n  },\n  \"required\": [\n    \"id\",\n    \"name\"\n  ]\n}"
+                  }
+                }
+              },
+              {
+                "name": "unexpected error",
+                "$kind": "http-example",
+                "request": {
+                  "url": "{{baseUrl}}/pets?limit=<integer>",
+                  "method": "GET",
+                  "headers": [
+                    {
+                      "key": "Accept",
+                      "value": "application/json"
+                    }
+                  ],
+                  "queryParams": [
+                    {
+                      "key": "limit",
+                      "value": "<integer>",
+                      "description": "How many items to return at one time (max 100)",
+                      "disabled": false
+                    }
+                  ],
+                  "pathVariables": [],
+                  "body": {
+                    "type": "text",
+                    "content": ""
+                  }
+                },
+                "response": {
+                  "statusCode": 500,
+                  "statusText": "Internal Server Error",
+                  "headers": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": {
+                    "type": "json",
+                    "content": "{\n  \"code\": \"<integer>\",\n  \"message\": \"<string>\"\n}",
+                    "$type": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"code\": {\n      \"type\": \"integer\",\n      \"format\": \"int32\"\n    },\n    \"message\": {\n      \"type\": \"string\"\n    }\n  },\n  \"required\": [\n    \"code\",\n    \"message\"\n  ]\n}"
+                  }
+                }
+              }
+            ],
+            "settings": {},
+            "scripts": []
+          },
+          {
+            "name": "Create a pet",
+            "description": "",
+            "url": "{{baseUrl}}/pets",
+            "method": "POST",
+            "headers": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "queryParams": [],
+            "pathVariables": [],
+            "body": {
+              "type": "json",
+              "content": "{\n  \"id\": \"<long>\",\n  \"name\": \"<string>\",\n  \"tag\": \"<string>\"\n}",
+              "$type": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"id\": {\n      \"type\": \"integer\",\n      \"format\": \"int64\"\n    },\n    \"name\": {\n      \"type\": \"string\"\n    },\n    \"tag\": {\n      \"type\": \"string\"\n    }\n  },\n  \"required\": [\n    \"id\",\n    \"name\"\n  ]\n}"
+            },
+            "$kind": "http-request",
+            "examples": [
+              {
+                "name": "Pet created successfully",
+                "$kind": "http-example",
+                "request": {
+                  "url": "{{baseUrl}}/pets",
+                  "method": "POST",
+                  "headers": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    },
+                    {
+                      "key": "Accept",
+                      "value": "application/json"
+                    }
+                  ],
+                  "queryParams": [],
+                  "pathVariables": [],
+                  "body": {
+                    "type": "json",
+                    "content": "{\n  \"id\": \"<long>\",\n  \"name\": \"<string>\",\n  \"tag\": \"<string>\"\n}"
+                  }
+                },
+                "response": {
+                  "statusCode": 201,
+                  "statusText": "Created",
+                  "headers": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": {
+                    "type": "json",
+                    "content": "{\n  \"id\": \"<long>\",\n  \"name\": \"<string>\",\n  \"tag\": \"<string>\"\n}",
+                    "$type": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"id\": {\n      \"type\": \"integer\",\n      \"format\": \"int64\"\n    },\n    \"name\": {\n      \"type\": \"string\"\n    },\n    \"tag\": {\n      \"type\": \"string\"\n    }\n  },\n  \"required\": [\n    \"id\",\n    \"name\"\n  ]\n}"
+                  }
+                }
+              },
+              {
+                "name": "unexpected error",
+                "$kind": "http-example",
+                "request": {
+                  "url": "{{baseUrl}}/pets",
+                  "method": "POST",
+                  "headers": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    },
+                    {
+                      "key": "Accept",
+                      "value": "application/json"
+                    }
+                  ],
+                  "queryParams": [],
+                  "pathVariables": [],
+                  "body": {
+                    "type": "json",
+                    "content": "{\n  \"id\": \"<long>\",\n  \"name\": \"<string>\",\n  \"tag\": \"<string>\"\n}"
+                  }
+                },
+                "response": {
+                  "statusCode": 500,
+                  "statusText": "Internal Server Error",
+                  "headers": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": {
+                    "type": "json",
+                    "content": "{\n  \"code\": \"<integer>\",\n  \"message\": \"<string>\"\n}",
+                    "$type": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"code\": {\n      \"type\": \"integer\",\n      \"format\": \"int32\"\n    },\n    \"message\": {\n      \"type\": \"string\"\n    }\n  },\n  \"required\": [\n    \"code\",\n    \"message\"\n  ]\n}"
+                  }
+                }
+              }
+            ],
+            "settings": {},
+            "scripts": []
+          }
+        ]
+      }
+    ]
+  },
+  "expected": {
+    "name": "New Collection",
+    "description": "Testing adding new files with references",
+    "$kind": "collection",
+    "variables": [
+      {
+        "key": "baseUrl",
+        "value": "/",
+        "secret": false
+      }
+    ],
+    "scripts": [],
+    "items": [
+      {
+        "name": "pets",
+        "description": "",
+        "$kind": "collection",
+        "scripts": [],
+        "items": [
+          {
+            "name": "List all pets",
+            "description": "",
+            "url": "{{baseUrl}}/pets?limit=<integer>",
+            "method": "GET",
+            "headers": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "queryParams": [
+              {
+                "key": "limit",
+                "value": "<integer>",
+                "description": "How many items to return at one time (max 100)",
+                "disabled": false,
+                "$type": "{\"type\":\"object\",\"properties\":{\"value\":{\"type\":\"integer\",\"format\":\"int32\",\"default\":\"<integer>\"}}}"
+              }
+            ],
+            "pathVariables": [],
+            "body": {
+              "type": "text",
+              "content": ""
+            },
+            "$kind": "http-request",
+            "examples": [
+              {
+                "name": "A paged array of pets",
+                "$kind": "http-example",
+                "request": {
+                  "url": "{{baseUrl}}/pets?limit=<integer>",
+                  "method": "GET",
+                  "headers": [
+                    {
+                      "key": "Accept",
+                      "value": "application/json"
+                    }
+                  ],
+                  "queryParams": [
+                    {
+                      "key": "limit",
+                      "value": "<integer>",
+                      "description": "How many items to return at one time (max 100)",
+                      "disabled": false
+                    }
+                  ],
+                  "pathVariables": [],
+                  "body": {
+                    "type": "text",
+                    "content": ""
+                  }
+                },
+                "response": {
+                  "statusCode": 200,
+                  "statusText": "OK",
+                  "headers": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": {
+                    "type": "json",
+                    "content": "{\n  \"id\": \"<long>\",\n  \"name\": \"<string>\",\n  \"tag\": \"<string>\"\n}",
+                    "$type": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"id\": {\n      \"type\": \"integer\",\n      \"format\": \"int64\"\n    },\n    \"name\": {\n      \"type\": \"string\"\n    },\n    \"tag\": {\n      \"type\": \"string\"\n    }\n  },\n  \"required\": [\n    \"id\",\n    \"name\"\n  ]\n}"
+                  }
+                }
+              },
+              {
+                "name": "unexpected error",
+                "$kind": "http-example",
+                "request": {
+                  "url": "{{baseUrl}}/pets?limit=<integer>",
+                  "method": "GET",
+                  "headers": [
+                    {
+                      "key": "Accept",
+                      "value": "application/json"
+                    }
+                  ],
+                  "queryParams": [
+                    {
+                      "key": "limit",
+                      "value": "<integer>",
+                      "description": "How many items to return at one time (max 100)",
+                      "disabled": false
+                    }
+                  ],
+                  "pathVariables": [],
+                  "body": {
+                    "type": "text",
+                    "content": ""
+                  }
+                },
+                "response": {
+                  "statusCode": 500,
+                  "statusText": "Internal Server Error",
+                  "headers": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": {
+                    "type": "json",
+                    "content": "{\n  \"code\": \"<integer>\",\n  \"message\": \"<string>\"\n}",
+                    "$type": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"code\": {\n      \"type\": \"integer\",\n      \"format\": \"int32\"\n    },\n    \"message\": {\n      \"type\": \"string\"\n    }\n  },\n  \"required\": [\n    \"code\",\n    \"message\"\n  ]\n}"
+                  }
+                }
+              }
+            ],
+            "scripts": []
+          },
+          {
+            "name": "Create a pet",
+            "description": "",
+            "url": "{{baseUrl}}/pets",
+            "method": "POST",
+            "headers": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "queryParams": [],
+            "pathVariables": [],
+            "body": {
+              "type": "json",
+              "content": "{\n  \"id\": \"<long>\",\n  \"name\": \"<string>\",\n  \"tag\": \"<string>\"\n}",
+              "$type": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"id\": {\n      \"type\": \"integer\",\n      \"format\": \"int64\"\n    },\n    \"name\": {\n      \"type\": \"string\"\n    },\n    \"tag\": {\n      \"type\": \"string\"\n    }\n  },\n  \"required\": [\n    \"id\",\n    \"name\"\n  ]\n}"
+            },
+            "$kind": "http-request",
+            "examples": [
+              {
+                "name": "Pet created successfully",
+                "$kind": "http-example",
+                "request": {
+                  "url": "{{baseUrl}}/pets",
+                  "method": "POST",
+                  "headers": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    },
+                    {
+                      "key": "Accept",
+                      "value": "application/json"
+                    }
+                  ],
+                  "queryParams": [],
+                  "pathVariables": [],
+                  "body": {
+                    "type": "json",
+                    "content": "{\n  \"id\": \"<long>\",\n  \"name\": \"<string>\",\n  \"tag\": \"<string>\"\n}"
+                  }
+                },
+                "response": {
+                  "statusCode": 201,
+                  "statusText": "Created",
+                  "headers": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": {
+                    "type": "json",
+                    "content": "{\n  \"id\": \"<long>\",\n  \"name\": \"<string>\",\n  \"tag\": \"<string>\"\n}",
+                    "$type": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"id\": {\n      \"type\": \"integer\",\n      \"format\": \"int64\"\n    },\n    \"name\": {\n      \"type\": \"string\"\n    },\n    \"tag\": {\n      \"type\": \"string\"\n    }\n  },\n  \"required\": [\n    \"id\",\n    \"name\"\n  ]\n}"
+                  }
+                }
+              },
+              {
+                "name": "unexpected error",
+                "$kind": "http-example",
+                "request": {
+                  "url": "{{baseUrl}}/pets",
+                  "method": "POST",
+                  "headers": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    },
+                    {
+                      "key": "Accept",
+                      "value": "application/json"
+                    }
+                  ],
+                  "queryParams": [],
+                  "pathVariables": [],
+                  "body": {
+                    "type": "json",
+                    "content": "{\n  \"id\": \"<long>\",\n  \"name\": \"<string>\",\n  \"tag\": \"<string>\"\n}"
+                  }
+                },
+                "response": {
+                  "statusCode": 500,
+                  "statusText": "Internal Server Error",
+                  "headers": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": {
+                    "type": "json",
+                    "content": "{\n  \"code\": \"<integer>\",\n  \"message\": \"<string>\"\n}",
+                    "$type": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"code\": {\n      \"type\": \"integer\",\n      \"format\": \"int32\"\n    },\n    \"message\": {\n      \"type\": \"string\"\n    }\n  },\n  \"required\": [\n    \"code\",\n    \"message\"\n  ]\n}"
+                  }
+                }
+              }
+            ],
+            "scripts": []
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -27,6 +27,22 @@ export type {
   SpecValidationErrorMeta
 } from './types';
 
+export type {
+  SyncV3CollectionOptions,
+  SyncV3CollectionResult,
+  V3Auth,
+  V3Body,
+  V3Collection,
+  V3JsonPatchOp,
+  V3KeyValue,
+  V3MutationOp,
+  V3Node,
+  V3NodePosition,
+  V3UpdatePatch
+} from './libV2/SpecificationCollectionSyncingV3';
+
+import { syncV3Collection } from './libV2/SpecificationCollectionSyncingV3';
+
 const { MODULE_VERSION } = require('../lib/schemapack.js');
 const SchemaPack = require('../lib/schemapack.js').SchemaPack;
 const UserError = require('../lib/common/UserError');
@@ -226,7 +242,7 @@ export function syncCollection(
   return cb(createValidationError(schema));
 }
 
-export { SchemaPack };
+export { SchemaPack, syncV3Collection };
 
 export default {
   convert,
@@ -241,6 +257,7 @@ export default {
   detectRelatedFiles,
   bundle,
   syncCollection,
+  syncV3Collection,
   getSpecValidationErrorMessage,
   SPEC_VALIDATION_ERROR_CODES,
   SchemaPack
