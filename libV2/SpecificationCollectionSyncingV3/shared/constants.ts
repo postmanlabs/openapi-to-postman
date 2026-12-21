@@ -65,6 +65,52 @@ export const ALLOWED_AUTH_PARAM_KEYS_BY_TYPE: Record<string, ReadonlySet<string>
 };
 
 /**
+ * The credential keys the v3 model stores for each auth type, in the order it stores them (the v3 credential
+ * schemas of `@postman/runtime.models`, which collection-service validates against). A v3 auth only holds these:
+ * other keys are dropped. Types not listed (`apikey` among them) take any key, in the order given.
+ */
+export const V3_AUTH_CREDENTIAL_KEYS: Record<string, readonly string[]> = {
+  awsv4: ['region', 'service', 'secretKey', 'accessKey', 'sessionToken', 'addAuthDataToQuery', 'source', 'profile'],
+  basic: ['username', 'password'],
+  bearer: ['token'],
+  hawk: [
+    'includePayloadHash', 'timestamp', 'delegation', 'app', 'extraData', 'nonce', 'user', 'algorithm', 'authKey',
+    'authId'
+  ],
+  oauth1: [
+    'addParamsToHeader', 'addEmptyParamsToSign', 'includeBodyHash', 'signatureMethod', 'realm', 'nonce',
+    'timestamp', 'verifier', 'callback', 'tokenSecret', 'token', 'consumerSecret', 'consumerKey', 'version',
+    'privateKey', 'disableHeaderEncoding'
+  ],
+  oauth2: [
+    'clientId', 'headerPrefix', 'accessTokenUrl', 'authUrl', 'tokenName', 'tokenType', 'addTokenTo',
+    'refreshTokenUrl', 'code_verifier', 'challengeAlgorithm', 'clientSecret', 'scope', 'state',
+    'client_authentication', 'redirect_uri', 'grant_type', 'accessToken', 'refreshRequestParams',
+    'tokenRequestParams', 'authRequestParams', 'useBrowser', 'username', 'password', 'refresh_token', 'token_id',
+    'enableTokenRefresh', 'audience', 'resource', 'id'
+  ],
+  edgegrid: [
+    'headersToSign', 'baseURL', 'timestamp', 'nonce', 'clientSecret', 'clientToken', 'accessToken', 'maxBodySize'
+  ],
+  jwt: [
+    'algorithm', 'secret', 'privateKey', 'isSecretBase64Encoded', 'addTokenTo', 'payload', 'queryParamKey', 'header',
+    'headerPrefix'
+  ],
+  digest: [
+    'algorithm', 'disableRetryRequest', 'username', 'password', 'realm', 'nonce', 'opaque', 'qop', 'clientNonce',
+    'nonceCount'
+  ],
+  ntlm: ['username', 'password', 'domain', 'workstation', 'disableRetryRequest'],
+  asap: ['alg', 'claims', 'sub', 'kid', 'aud', 'iss', 'privateKey', 'exp'],
+  azure: [
+    'accountKey', 'resourceName', 'resourceUri', 'apiVersion', 'useDeploymentBasedUrl', 'apiKey', 'baseURL',
+    'useDeploymentBasedUrls'
+  ],
+  sasl: ['mechanism', 'username', 'password'],
+  inherit: ['id']
+};
+
+/**
  * Collection variables synced by default
  */
 export const DEFAULT_SYNCED_VARIABLE_KEYS: readonly string[] = ['baseUrl'];

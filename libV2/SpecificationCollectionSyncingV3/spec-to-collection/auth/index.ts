@@ -7,7 +7,14 @@
  * The specification owns the auth type and a few credential keys per type (`ALLOWED_AUTH_PARAM_KEYS_BY_TYPE`);
  * every other credential keeps its stored value, so the user's secrets survive a sync.
  */
-import { ALLOWED_AUTH_PARAM_KEYS_BY_TYPE, AUTH_TYPES, V3Auth, V3Credential, isRecord } from '../../shared';
+import {
+  ALLOWED_AUTH_PARAM_KEYS_BY_TYPE,
+  AUTH_TYPES,
+  V3_AUTH_CREDENTIAL_KEYS,
+  V3Auth,
+  V3Credential,
+  isRecord
+} from '../../shared';
 
 type AuthParams = { key: string; value?: unknown }[];
 
@@ -148,8 +155,35 @@ function buildAuth(
     ...(labelSource?.name !== undefined && { name: labelSource.name }),
     ...(labelSource?.description !== undefined && { description: labelSource.description }),
     type,
-    credentials
+    credentials: toV3Credentials(type, credentials)
   };
+}
+
+/**
+ * The credentials a v3 auth of a type holds: those with a value, and for a type with a fixed credential set
+ * (`V3_AUTH_CREDENTIAL_KEYS`), only its keys, in its order. The v2 merge works on v2 param lists, which hold any
+ * key (e.g. a basic auth's username carried over to a bearer auth); in the v3 model they aren't kept.
+ * @param {string} type - The auth type
+ * @param {V3Credential[]} credentials - The merged credentials
+ * @returns {V3Credential[]} The credentials as stored
+ */
+function toV3Credentials(type: string, credentials: V3Credential[]): V3Credential[] {
+  const withValue = credentials.filter((credential) => {
+      return credential.value !== undefined;
+    }),
+    keys = V3_AUTH_CREDENTIAL_KEYS[type];
+
+  if (!keys) {
+    return withValue;
+  }
+
+  return keys.flatMap((key) => {
+    const credential = withValue.find((candidate) => {
+      return candidate.key === key;
+    });
+
+    return credential ? [credential] : [];
+  });
 }
 
 /**
