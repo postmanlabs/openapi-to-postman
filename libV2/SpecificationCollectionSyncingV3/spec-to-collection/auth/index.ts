@@ -235,21 +235,26 @@ export function getActiveAuth(auth: unknown): V3Auth | undefined {
 }
 
 /**
- * Writes an active auth back in the shape the `auth` field already has (an array keeps its other entries),
- * or in the specification's shape when there's no stored one.
+ * Writes an active auth back in the shape the stored `auth` field has. A stored array is a list of credential
+ * sets selected by rule, each needing an id and a name, so the active entry keeps the stored entry's (the slot
+ * is the same credential set, whatever its type) and the other entries stay. Otherwise it's one auth object.
  * @param {V3Auth} auth - The active auth
  * @param {unknown} storedField - The stored `auth` field
- * @param {unknown} latestField - The specification-generated `auth` field
  * @returns {unknown} The `auth` field
  */
-export function withActiveAuth(auth: V3Auth, storedField: unknown, latestField: unknown): unknown {
-  if (Array.isArray(storedField)) {
-    return [auth, ...storedField.slice(1)];
+export function withActiveAuth(auth: V3Auth, storedField: unknown): unknown {
+  if (!Array.isArray(storedField)) {
+    return auth;
   }
 
-  if (storedField === undefined || storedField === null) {
-    return Array.isArray(latestField) ? [auth] : auth;
-  }
+  const storedEntry = isRecord(storedField[0]) ? storedField[0] : {};
 
-  return auth;
+  return [
+    {
+      ...auth,
+      ...(auth.id === undefined && storedEntry.id !== undefined && { id: storedEntry.id }),
+      ...(auth.name === undefined && storedEntry.name !== undefined && { name: storedEntry.name })
+    },
+    ...storedField.slice(1)
+  ];
 }

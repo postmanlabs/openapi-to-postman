@@ -180,7 +180,7 @@ export function syncLevel(latest: V3Node, level: WorkingNode, context: SyncConte
     mergedAuth = mergeAuth(getActiveAuth(latest.auth), storedAuth, storedAuth);
 
   if (mergedAuth && mergedAuth !== storedAuth) {
-    level.set('auth', withActiveAuth(mergedAuth, storedAuthField, latest.auth));
+    level.set('auth', withActiveAuth(mergedAuth, storedAuthField));
   }
 
   if (isRoot && isRecord(latest)) {

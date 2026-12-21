@@ -1,0 +1,312 @@
+{
+  "name": "should match query params by case-sensitive key",
+  "specificationType": "OPENAPI:3.0",
+  "source": {
+    "fixture": "OpenAPI3/syncScenarios.js#queryParamKeysAreCaseSensitive",
+    "serviceCommit": "0891be98"
+  },
+  "transforms": [],
+  "syncOptions": {},
+  "syncAllCollectionVariables": false,
+  "stored": {
+    "id": "000000000000000000000001",
+    "name": "New Collection",
+    "description": "",
+    "$kind": "collection",
+    "variables": [
+      {
+        "key": "baseUrl",
+        "value": "https://api.pets.com/v1",
+        "secret": false
+      }
+    ],
+    "items": [
+      {
+        "name": "pets",
+        "$kind": "collection",
+        "items": [
+          {
+            "name": "List pets",
+            "url": "{{baseUrl}}/pets?limit=user-limit&Mode=user-Mode",
+            "method": "GET",
+            "headers": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "queryParams": [
+              {
+                "key": "limit",
+                "value": "user-limit"
+              },
+              {
+                "key": "Mode",
+                "value": "user-Mode"
+              }
+            ],
+            "$kind": "http-request",
+            "examples": [
+              {
+                "name": "OK",
+                "$kind": "http-example",
+                "request": {
+                  "url": "{{baseUrl}}/pets?limit=<integer>&Mode=<string>",
+                  "method": "GET",
+                  "headers": [
+                    {
+                      "key": "Accept",
+                      "value": "application/json"
+                    }
+                  ],
+                  "queryParams": [
+                    {
+                      "key": "limit",
+                      "value": "<integer>"
+                    },
+                    {
+                      "key": "Mode",
+                      "value": "<string>"
+                    }
+                  ],
+                  "pathVariables": [],
+                  "body": {
+                    "type": "none"
+                  }
+                },
+                "response": {
+                  "statusCode": 200,
+                  "statusText": "OK",
+                  "headers": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": {
+                    "type": "json",
+                    "content": "{\n  \"id\": \"<integer>\"\n}"
+                  }
+                },
+                "id": "000000000000000000000004"
+              }
+            ],
+            "settings": {},
+            "id": "000000000000000000000003"
+          }
+        ],
+        "id": "000000000000000000000002"
+      }
+    ]
+  },
+  "latest": {
+    "name": "New Collection",
+    "description": "",
+    "$kind": "collection",
+    "variables": [
+      {
+        "key": "baseUrl",
+        "value": "https://api.pets.com/v1",
+        "secret": false
+      }
+    ],
+    "scripts": [],
+    "items": [
+      {
+        "name": "pets",
+        "description": "",
+        "$kind": "collection",
+        "scripts": [],
+        "items": [
+          {
+            "name": "List pets",
+            "description": "",
+            "url": "{{baseUrl}}/pets?limit=<integer>&mode=<string>",
+            "method": "GET",
+            "headers": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "queryParams": [
+              {
+                "key": "limit",
+                "value": "<integer>",
+                "disabled": false,
+                "$type": "{\"type\":\"object\",\"properties\":{\"value\":{\"type\":\"integer\",\"default\":\"<integer>\"}},\"required\":[\"value\"]}"
+              },
+              {
+                "key": "mode",
+                "value": "<string>",
+                "disabled": false,
+                "$type": "{\"type\":\"object\",\"properties\":{\"value\":{\"type\":\"string\",\"default\":\"<string>\"}},\"required\":[\"value\"]}"
+              }
+            ],
+            "pathVariables": [],
+            "body": {
+              "type": "text",
+              "content": ""
+            },
+            "$kind": "http-request",
+            "examples": [
+              {
+                "name": "OK",
+                "$kind": "http-example",
+                "request": {
+                  "url": "{{baseUrl}}/pets?limit=<integer>&mode=<string>",
+                  "method": "GET",
+                  "headers": [
+                    {
+                      "key": "Accept",
+                      "value": "application/json"
+                    }
+                  ],
+                  "queryParams": [
+                    {
+                      "key": "limit",
+                      "value": "<integer>",
+                      "disabled": false
+                    },
+                    {
+                      "key": "mode",
+                      "value": "<string>",
+                      "disabled": false
+                    }
+                  ],
+                  "pathVariables": [],
+                  "body": {
+                    "type": "text",
+                    "content": ""
+                  }
+                },
+                "response": {
+                  "statusCode": 200,
+                  "statusText": "OK",
+                  "headers": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": {
+                    "type": "json",
+                    "content": "{\n  \"id\": \"<integer>\"\n}",
+                    "$type": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"id\": {\n      \"type\": \"integer\"\n    }\n  }\n}"
+                  }
+                }
+              }
+            ],
+            "settings": {},
+            "scripts": []
+          }
+        ]
+      }
+    ]
+  },
+  "expected": {
+    "name": "New Collection",
+    "description": "",
+    "$kind": "collection",
+    "variables": [
+      {
+        "key": "baseUrl",
+        "value": "https://api.pets.com/v1",
+        "secret": false
+      }
+    ],
+    "scripts": [],
+    "items": [
+      {
+        "name": "pets",
+        "description": "",
+        "$kind": "collection",
+        "scripts": [],
+        "items": [
+          {
+            "name": "List pets",
+            "description": "",
+            "url": "{{baseUrl}}/pets?limit=user-limit&mode=<string>",
+            "method": "GET",
+            "headers": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "queryParams": [
+              {
+                "key": "limit",
+                "value": "user-limit",
+                "disabled": false,
+                "$type": "{\"type\":\"object\",\"properties\":{\"value\":{\"type\":\"integer\",\"default\":\"<integer>\"}},\"required\":[\"value\"]}"
+              },
+              {
+                "key": "mode",
+                "value": "<string>",
+                "disabled": false,
+                "$type": "{\"type\":\"object\",\"properties\":{\"value\":{\"type\":\"string\",\"default\":\"<string>\"}},\"required\":[\"value\"]}"
+              }
+            ],
+            "pathVariables": [],
+            "body": {
+              "type": "text",
+              "content": ""
+            },
+            "$kind": "http-request",
+            "examples": [
+              {
+                "name": "OK",
+                "$kind": "http-example",
+                "request": {
+                  "url": "{{baseUrl}}/pets?limit=<integer>&mode=<string>",
+                  "method": "GET",
+                  "headers": [
+                    {
+                      "key": "Accept",
+                      "value": "application/json"
+                    }
+                  ],
+                  "queryParams": [
+                    {
+                      "key": "limit",
+                      "value": "<integer>",
+                      "disabled": false
+                    },
+                    {
+                      "key": "mode",
+                      "value": "<string>",
+                      "disabled": false
+                    }
+                  ],
+                  "pathVariables": [],
+                  "body": {
+                    "type": "text",
+                    "content": ""
+                  }
+                },
+                "response": {
+                  "statusCode": 200,
+                  "statusText": "OK",
+                  "headers": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": {
+                    "type": "json",
+                    "content": "{\n  \"id\": \"<integer>\"\n}",
+                    "$type": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"id\": {\n      \"type\": \"integer\"\n    }\n  }\n}"
+                  }
+                }
+              }
+            ],
+            "settings": {},
+            "scripts": []
+          }
+        ]
+      }
+    ]
+  }
+}

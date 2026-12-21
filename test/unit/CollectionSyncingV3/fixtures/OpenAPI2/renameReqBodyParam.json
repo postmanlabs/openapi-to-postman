@@ -1,0 +1,440 @@
+{
+  "name": "should rename a request body parameter",
+  "specificationType": "OPENAPI:2.0",
+  "source": {
+    "fixture": "OpenAPI2/renameReqBodyParam",
+    "serviceCommit": "0891be98"
+  },
+  "transforms": [
+    "v2-only-raw-header-family-dropped"
+  ],
+  "syncOptions": {},
+  "syncAllCollectionVariables": false,
+  "stored": {
+    "id": "000000000000000000000001",
+    "name": "query-remove",
+    "description": "",
+    "$kind": "collection",
+    "variables": [
+      {
+        "key": "baseUrl",
+        "value": "http://petstore.swagger.io/v1",
+        "secret": false
+      }
+    ],
+    "items": [
+      {
+        "name": "pets",
+        "$kind": "collection",
+        "items": [
+          {
+            "name": "List all pets",
+            "url": "{{baseUrl}}/pets",
+            "method": "GET",
+            "headers": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "$kind": "http-request",
+            "examples": [
+              {
+                "name": "unexpected error",
+                "$kind": "http-example",
+                "request": {
+                  "url": "{{baseUrl}}/pets",
+                  "method": "GET",
+                  "headers": [
+                    {
+                      "key": "Accept",
+                      "value": "application/json"
+                    }
+                  ],
+                  "queryParams": [],
+                  "pathVariables": [],
+                  "body": {
+                    "type": "none"
+                  }
+                },
+                "response": {
+                  "statusCode": 500,
+                  "statusText": "Internal Server Error",
+                  "headers": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": {
+                    "type": "json",
+                    "content": "{\n  \"code\": \"<integer>\",\n  \"message\": \"<string>\"\n}"
+                  }
+                },
+                "id": "000000000000000000000004"
+              }
+            ],
+            "id": "000000000000000000000003"
+          },
+          {
+            "name": "Create Pet record",
+            "url": "{{baseUrl}}/pets",
+            "method": "POST",
+            "headers": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "type": "json",
+              "content": "{\n  \"message\": \"<string>\",\n  \"id\": \"<string>\",\n  \"statusCode\": \"<integer>\"\n}"
+            },
+            "$kind": "http-request",
+            "examples": [
+              {
+                "name": "unexpected error",
+                "$kind": "http-example",
+                "request": {
+                  "url": "{{baseUrl}}/pets",
+                  "method": "POST",
+                  "headers": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    },
+                    {
+                      "key": "Accept",
+                      "value": "application/json"
+                    }
+                  ],
+                  "queryParams": [],
+                  "pathVariables": [],
+                  "body": {
+                    "type": "json",
+                    "content": "{\n  \"message\": \"<string>\",\n  \"id\": \"<string>\",\n  \"statusCode\": \"<integer>\"\n}"
+                  }
+                },
+                "response": {
+                  "statusCode": 500,
+                  "statusText": "Internal Server Error",
+                  "headers": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": {
+                    "type": "json",
+                    "content": "{\n  \"code\": \"<integer>\",\n  \"message\": \"<string>\"\n}"
+                  }
+                },
+                "id": "000000000000000000000006"
+              }
+            ],
+            "id": "000000000000000000000005"
+          }
+        ],
+        "id": "000000000000000000000002"
+      }
+    ]
+  },
+  "latest": {
+    "name": "New Collection",
+    "description": "",
+    "$kind": "collection",
+    "variables": [
+      {
+        "key": "baseUrl",
+        "value": "http://petstore.swagger.io/v1",
+        "secret": false
+      }
+    ],
+    "scripts": [],
+    "items": [
+      {
+        "name": "pets",
+        "description": "",
+        "$kind": "collection",
+        "scripts": [],
+        "items": [
+          {
+            "name": "List all pets",
+            "description": "",
+            "url": "{{baseUrl}}/pets",
+            "method": "GET",
+            "headers": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "queryParams": [],
+            "pathVariables": [],
+            "body": {
+              "type": "text",
+              "content": ""
+            },
+            "$kind": "http-request",
+            "examples": [
+              {
+                "name": "unexpected error",
+                "$kind": "http-example",
+                "request": {
+                  "url": "{{baseUrl}}/pets",
+                  "method": "GET",
+                  "headers": [
+                    {
+                      "key": "Accept",
+                      "value": "application/json"
+                    }
+                  ],
+                  "queryParams": [],
+                  "pathVariables": [],
+                  "body": {
+                    "type": "text",
+                    "content": ""
+                  }
+                },
+                "response": {
+                  "statusCode": 500,
+                  "statusText": "Internal Server Error",
+                  "headers": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": {
+                    "type": "json",
+                    "content": "{\n  \"code\": \"<integer>\",\n  \"message\": \"<string>\"\n}",
+                    "$type": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"code\": {\n      \"type\": \"integer\",\n      \"format\": \"int32\"\n    },\n    \"message\": {\n      \"type\": \"string\"\n    }\n  },\n  \"required\": [\n    \"code\",\n    \"message\"\n  ]\n}"
+                  }
+                }
+              }
+            ],
+            "settings": {},
+            "scripts": []
+          },
+          {
+            "name": "Create Pet record",
+            "description": "",
+            "url": "{{baseUrl}}/pets",
+            "method": "POST",
+            "headers": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "queryParams": [],
+            "pathVariables": [],
+            "body": {
+              "type": "json",
+              "content": "{\n  \"message\": \"<string>\",\n  \"errId\": \"<string>\",\n  \"statusCode\": \"<integer>\"\n}",
+              "$type": "{\n  \"type\": \"object\",\n  \"example\": {\n    \"statusCode\": \"errno:234\",\n    \"message\": \"Failed to insert record to db - outer\",\n    \"errId\": \"errId\"\n  },\n  \"properties\": {\n    \"statusCode\": {\n      \"type\": \"integer\",\n      \"example\": \"errno:2213\",\n      \"format\": \"int32\"\n    },\n    \"message\": {\n      \"type\": \"string\",\n      \"example\": \"Failed to insert record to db\"\n    },\n    \"errId\": {\n      \"type\": \"string\",\n      \"example\": \"errId1\"\n    }\n  },\n  \"required\": [\n    \"code\",\n    \"message\",\n    \"errId\"\n  ]\n}"
+            },
+            "$kind": "http-request",
+            "examples": [
+              {
+                "name": "unexpected error",
+                "$kind": "http-example",
+                "request": {
+                  "url": "{{baseUrl}}/pets",
+                  "method": "POST",
+                  "headers": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    },
+                    {
+                      "key": "Accept",
+                      "value": "application/json"
+                    }
+                  ],
+                  "queryParams": [],
+                  "pathVariables": [],
+                  "body": {
+                    "type": "json",
+                    "content": "{\n  \"message\": \"<string>\",\n  \"errId\": \"<string>\",\n  \"statusCode\": \"<integer>\"\n}"
+                  }
+                },
+                "response": {
+                  "statusCode": 500,
+                  "statusText": "Internal Server Error",
+                  "headers": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": {
+                    "type": "json",
+                    "content": "{\n  \"code\": \"<integer>\",\n  \"message\": \"<string>\"\n}",
+                    "$type": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"code\": {\n      \"type\": \"integer\",\n      \"format\": \"int32\"\n    },\n    \"message\": {\n      \"type\": \"string\"\n    }\n  },\n  \"required\": [\n    \"code\",\n    \"message\"\n  ]\n}"
+                  }
+                }
+              }
+            ],
+            "settings": {},
+            "scripts": []
+          }
+        ]
+      }
+    ]
+  },
+  "expected": {
+    "name": "query-remove",
+    "description": "",
+    "$kind": "collection",
+    "variables": [
+      {
+        "key": "baseUrl",
+        "value": "http://petstore.swagger.io/v1",
+        "secret": false
+      }
+    ],
+    "scripts": [],
+    "items": [
+      {
+        "name": "pets",
+        "description": "",
+        "$kind": "collection",
+        "scripts": [],
+        "items": [
+          {
+            "name": "List all pets",
+            "description": "",
+            "url": "{{baseUrl}}/pets",
+            "method": "GET",
+            "headers": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "queryParams": [],
+            "pathVariables": [],
+            "body": {
+              "type": "text",
+              "content": ""
+            },
+            "$kind": "http-request",
+            "examples": [
+              {
+                "name": "unexpected error",
+                "$kind": "http-example",
+                "request": {
+                  "url": "{{baseUrl}}/pets",
+                  "method": "GET",
+                  "headers": [
+                    {
+                      "key": "Accept",
+                      "value": "application/json"
+                    }
+                  ],
+                  "queryParams": [],
+                  "pathVariables": [],
+                  "body": {
+                    "type": "text",
+                    "content": ""
+                  }
+                },
+                "response": {
+                  "statusCode": 500,
+                  "statusText": "Internal Server Error",
+                  "headers": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": {
+                    "type": "json",
+                    "content": "{\n  \"code\": \"<integer>\",\n  \"message\": \"<string>\"\n}",
+                    "$type": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"code\": {\n      \"type\": \"integer\",\n      \"format\": \"int32\"\n    },\n    \"message\": {\n      \"type\": \"string\"\n    }\n  },\n  \"required\": [\n    \"code\",\n    \"message\"\n  ]\n}"
+                  }
+                }
+              }
+            ],
+            "scripts": []
+          },
+          {
+            "name": "Create Pet record",
+            "description": "",
+            "url": "{{baseUrl}}/pets",
+            "method": "POST",
+            "headers": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "queryParams": [],
+            "pathVariables": [],
+            "body": {
+              "type": "json",
+              "content": "{\n  \"message\": \"<string>\",\n  \"errId\": \"<string>\",\n  \"statusCode\": \"<integer>\"\n}",
+              "$type": "{\n  \"type\": \"object\",\n  \"example\": {\n    \"statusCode\": \"errno:234\",\n    \"message\": \"Failed to insert record to db - outer\",\n    \"errId\": \"errId\"\n  },\n  \"properties\": {\n    \"statusCode\": {\n      \"type\": \"integer\",\n      \"example\": \"errno:2213\",\n      \"format\": \"int32\"\n    },\n    \"message\": {\n      \"type\": \"string\",\n      \"example\": \"Failed to insert record to db\"\n    },\n    \"errId\": {\n      \"type\": \"string\",\n      \"example\": \"errId1\"\n    }\n  },\n  \"required\": [\n    \"code\",\n    \"message\",\n    \"errId\"\n  ]\n}"
+            },
+            "$kind": "http-request",
+            "examples": [
+              {
+                "name": "unexpected error",
+                "$kind": "http-example",
+                "request": {
+                  "url": "{{baseUrl}}/pets",
+                  "method": "POST",
+                  "headers": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    },
+                    {
+                      "key": "Accept",
+                      "value": "application/json"
+                    }
+                  ],
+                  "queryParams": [],
+                  "pathVariables": [],
+                  "body": {
+                    "type": "json",
+                    "content": "{\n  \"message\": \"<string>\",\n  \"errId\": \"<string>\",\n  \"statusCode\": \"<integer>\"\n}"
+                  }
+                },
+                "response": {
+                  "statusCode": 500,
+                  "statusText": "Internal Server Error",
+                  "headers": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": {
+                    "type": "json",
+                    "content": "{\n  \"code\": \"<integer>\",\n  \"message\": \"<string>\"\n}",
+                    "$type": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"code\": {\n      \"type\": \"integer\",\n      \"format\": \"int32\"\n    },\n    \"message\": {\n      \"type\": \"string\"\n    }\n  },\n  \"required\": [\n    \"code\",\n    \"message\"\n  ]\n}"
+                  }
+                }
+              }
+            ],
+            "scripts": []
+          }
+        ]
+      }
+    ]
+  }
+}
