@@ -1,0 +1,682 @@
+{
+  "name": "should add new request to collection in correct location - organised using tags",
+  "specificationType": "OPENAPI:2.0",
+  "source": {
+    "fixture": "OpenAPI2/createNewRequestWithTags",
+    "serviceCommit": "0891be98"
+  },
+  "transforms": [
+    "v2-only-raw-header-family-dropped"
+  ],
+  "syncOptions": {},
+  "syncAllCollectionVariables": false,
+  "stored": {
+    "id": "000000000000000000000001",
+    "name": "add-req",
+    "description": "",
+    "$kind": "collection",
+    "variables": [
+      {
+        "key": "baseUrl",
+        "value": "http://petstore.swagger.io/v1",
+        "secret": false
+      }
+    ],
+    "items": [
+      {
+        "name": "pets",
+        "$kind": "collection",
+        "items": [
+          {
+            "name": "List all pets",
+            "url": "{{baseUrl}}/pets?limit1=<integer>",
+            "method": "GET",
+            "headers": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "queryParams": [
+              {
+                "key": "limit1",
+                "value": "<integer>",
+                "description": "How many items to return at one time (max 100)"
+              }
+            ],
+            "$kind": "http-request",
+            "examples": [
+              {
+                "name": "unexpected error",
+                "$kind": "http-example",
+                "request": {
+                  "url": "{{baseUrl}}/pets?limit1=<integer>",
+                  "method": "GET",
+                  "headers": [
+                    {
+                      "key": "Accept",
+                      "value": "application/json"
+                    }
+                  ],
+                  "queryParams": [
+                    {
+                      "key": "limit1",
+                      "value": "<integer>",
+                      "description": "How many items to return at one time (max 100)"
+                    }
+                  ],
+                  "pathVariables": [],
+                  "body": {
+                    "type": "none"
+                  }
+                },
+                "response": {
+                  "statusCode": 500,
+                  "statusText": "Internal Server Error",
+                  "headers": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": {
+                    "type": "json",
+                    "content": "{\n  \"code\": \"<integer>\",\n  \"message\": \"<string>\"\n}"
+                  }
+                },
+                "id": "000000000000000000000004"
+              }
+            ],
+            "id": "000000000000000000000003"
+          }
+        ],
+        "id": "000000000000000000000002"
+      },
+      {
+        "name": "random",
+        "$kind": "collection",
+        "items": [
+          {
+            "name": "List all pets",
+            "url": "{{baseUrl}}/pets?limit1=<integer>",
+            "method": "GET",
+            "headers": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "queryParams": [
+              {
+                "key": "limit1",
+                "value": "<integer>",
+                "description": "How many items to return at one time (max 100)"
+              }
+            ],
+            "$kind": "http-request",
+            "examples": [
+              {
+                "name": "unexpected error",
+                "$kind": "http-example",
+                "request": {
+                  "url": "{{baseUrl}}/pets?limit1=<integer>",
+                  "method": "GET",
+                  "headers": [
+                    {
+                      "key": "Accept",
+                      "value": "application/json"
+                    }
+                  ],
+                  "queryParams": [
+                    {
+                      "key": "limit1",
+                      "value": "<integer>",
+                      "description": "How many items to return at one time (max 100)"
+                    }
+                  ],
+                  "pathVariables": [],
+                  "body": {
+                    "type": "none"
+                  }
+                },
+                "response": {
+                  "statusCode": 500,
+                  "statusText": "Internal Server Error",
+                  "headers": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": {
+                    "type": "json",
+                    "content": "{\n  \"code\": \"<integer>\",\n  \"message\": \"<string>\"\n}"
+                  }
+                },
+                "id": "000000000000000000000007"
+              }
+            ],
+            "id": "000000000000000000000006"
+          }
+        ],
+        "id": "000000000000000000000005"
+      }
+    ]
+  },
+  "latest": {
+    "name": "New Collection",
+    "description": "",
+    "$kind": "collection",
+    "variables": [
+      {
+        "key": "baseUrl",
+        "value": "http://petstore.swagger.io/v1",
+        "secret": false
+      }
+    ],
+    "scripts": [],
+    "items": [
+      {
+        "name": "pets",
+        "description": "",
+        "$kind": "collection",
+        "scripts": [],
+        "items": [
+          {
+            "name": "List all pets",
+            "description": "",
+            "url": "{{baseUrl}}/pets?limit1=<integer>",
+            "method": "GET",
+            "headers": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "queryParams": [
+              {
+                "key": "limit1",
+                "value": "<integer>",
+                "description": "How many items to return at one time (max 100)",
+                "disabled": false,
+                "$type": "{\"type\":\"object\",\"properties\":{\"value\":{\"type\":\"integer\",\"format\":\"int32\",\"default\":\"<integer>\"}}}"
+              }
+            ],
+            "pathVariables": [],
+            "body": {
+              "type": "text",
+              "content": ""
+            },
+            "$kind": "http-request",
+            "examples": [
+              {
+                "name": "unexpected error",
+                "$kind": "http-example",
+                "request": {
+                  "url": "{{baseUrl}}/pets?limit1=<integer>",
+                  "method": "GET",
+                  "headers": [
+                    {
+                      "key": "Accept",
+                      "value": "application/json"
+                    }
+                  ],
+                  "queryParams": [
+                    {
+                      "key": "limit1",
+                      "value": "<integer>",
+                      "description": "How many items to return at one time (max 100)",
+                      "disabled": false
+                    }
+                  ],
+                  "pathVariables": [],
+                  "body": {
+                    "type": "text",
+                    "content": ""
+                  }
+                },
+                "response": {
+                  "statusCode": 500,
+                  "statusText": "Internal Server Error",
+                  "headers": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": {
+                    "type": "json",
+                    "content": "{\n  \"code\": \"<integer>\",\n  \"message\": \"<string>\"\n}",
+                    "$type": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"code\": {\n      \"type\": \"integer\",\n      \"format\": \"int32\"\n    },\n    \"message\": {\n      \"type\": \"string\"\n    }\n  },\n  \"required\": [\n    \"code\",\n    \"message\"\n  ]\n}"
+                  }
+                }
+              }
+            ],
+            "settings": {},
+            "scripts": []
+          },
+          {
+            "name": "Create Pet record",
+            "description": "",
+            "url": "{{baseUrl}}/pets?limit1=<integer>",
+            "method": "POST",
+            "headers": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "queryParams": [
+              {
+                "key": "limit1",
+                "value": "<integer>",
+                "description": "How many items to return at one time (max 100)",
+                "disabled": false,
+                "$type": "{\"type\":\"object\",\"properties\":{\"value\":{\"type\":\"integer\",\"format\":\"int32\",\"default\":\"<integer>\"}}}"
+              }
+            ],
+            "pathVariables": [],
+            "body": {
+              "type": "json",
+              "content": "{\n  \"message\": \"<string>\",\n  \"statusCode\": \"<integer>\"\n}",
+              "$type": "{\n  \"type\": \"object\",\n  \"example\": {\n    \"statusCode\": \"errno:234\",\n    \"message\": \"Failed to insert record to db - outer\"\n  },\n  \"properties\": {\n    \"statusCode\": {\n      \"type\": \"integer\",\n      \"example\": \"errno:2213\",\n      \"format\": \"int32\"\n    },\n    \"message\": {\n      \"type\": \"string\",\n      \"example\": \"Failed to insert record to db\"\n    }\n  },\n  \"required\": [\n    \"code\",\n    \"message\"\n  ]\n}"
+            },
+            "$kind": "http-request",
+            "examples": [
+              {
+                "name": "unexpected error",
+                "$kind": "http-example",
+                "request": {
+                  "url": "{{baseUrl}}/pets?limit1=<integer>",
+                  "method": "POST",
+                  "headers": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    },
+                    {
+                      "key": "Accept",
+                      "value": "application/json"
+                    }
+                  ],
+                  "queryParams": [
+                    {
+                      "key": "limit1",
+                      "value": "<integer>",
+                      "description": "How many items to return at one time (max 100)",
+                      "disabled": false
+                    }
+                  ],
+                  "pathVariables": [],
+                  "body": {
+                    "type": "json",
+                    "content": "{\n  \"message\": \"<string>\",\n  \"statusCode\": \"<integer>\"\n}"
+                  }
+                },
+                "response": {
+                  "statusCode": 500,
+                  "statusText": "Internal Server Error",
+                  "headers": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": {
+                    "type": "json",
+                    "content": "{\n  \"code\": \"<integer>\",\n  \"message\": \"<string>\"\n}",
+                    "$type": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"code\": {\n      \"type\": \"integer\",\n      \"format\": \"int32\"\n    },\n    \"message\": {\n      \"type\": \"string\"\n    }\n  },\n  \"required\": [\n    \"code\",\n    \"message\"\n  ]\n}"
+                  }
+                }
+              }
+            ],
+            "settings": {},
+            "scripts": []
+          }
+        ]
+      },
+      {
+        "name": "random",
+        "description": "",
+        "$kind": "collection",
+        "scripts": [],
+        "items": [
+          {
+            "name": "List all pets",
+            "description": "",
+            "url": "{{baseUrl}}/pets?limit1=<integer>",
+            "method": "GET",
+            "headers": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "queryParams": [
+              {
+                "key": "limit1",
+                "value": "<integer>",
+                "description": "How many items to return at one time (max 100)",
+                "disabled": false,
+                "$type": "{\"type\":\"object\",\"properties\":{\"value\":{\"type\":\"integer\",\"format\":\"int32\",\"default\":\"<integer>\"}}}"
+              }
+            ],
+            "pathVariables": [],
+            "body": {
+              "type": "text",
+              "content": ""
+            },
+            "$kind": "http-request",
+            "examples": [
+              {
+                "name": "unexpected error",
+                "$kind": "http-example",
+                "request": {
+                  "url": "{{baseUrl}}/pets?limit1=<integer>",
+                  "method": "GET",
+                  "headers": [
+                    {
+                      "key": "Accept",
+                      "value": "application/json"
+                    }
+                  ],
+                  "queryParams": [
+                    {
+                      "key": "limit1",
+                      "value": "<integer>",
+                      "description": "How many items to return at one time (max 100)",
+                      "disabled": false
+                    }
+                  ],
+                  "pathVariables": [],
+                  "body": {
+                    "type": "text",
+                    "content": ""
+                  }
+                },
+                "response": {
+                  "statusCode": 500,
+                  "statusText": "Internal Server Error",
+                  "headers": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": {
+                    "type": "json",
+                    "content": "{\n  \"code\": \"<integer>\",\n  \"message\": \"<string>\"\n}",
+                    "$type": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"code\": {\n      \"type\": \"integer\",\n      \"format\": \"int32\"\n    },\n    \"message\": {\n      \"type\": \"string\"\n    }\n  },\n  \"required\": [\n    \"code\",\n    \"message\"\n  ]\n}"
+                  }
+                }
+              }
+            ],
+            "settings": {},
+            "scripts": []
+          }
+        ]
+      }
+    ]
+  },
+  "expected": {
+    "name": "add-req",
+    "description": "",
+    "$kind": "collection",
+    "variables": [
+      {
+        "key": "baseUrl",
+        "value": "http://petstore.swagger.io/v1",
+        "secret": false
+      }
+    ],
+    "scripts": [],
+    "items": [
+      {
+        "name": "pets",
+        "description": "",
+        "$kind": "collection",
+        "scripts": [],
+        "items": [
+          {
+            "name": "List all pets",
+            "description": "",
+            "url": "{{baseUrl}}/pets?limit1=<integer>",
+            "method": "GET",
+            "headers": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "queryParams": [
+              {
+                "key": "limit1",
+                "value": "<integer>",
+                "description": "How many items to return at one time (max 100)",
+                "disabled": false,
+                "$type": "{\"type\":\"object\",\"properties\":{\"value\":{\"type\":\"integer\",\"format\":\"int32\",\"default\":\"<integer>\"}}}"
+              }
+            ],
+            "pathVariables": [],
+            "body": {
+              "type": "text",
+              "content": ""
+            },
+            "$kind": "http-request",
+            "examples": [
+              {
+                "name": "unexpected error",
+                "$kind": "http-example",
+                "request": {
+                  "url": "{{baseUrl}}/pets?limit1=<integer>",
+                  "method": "GET",
+                  "headers": [
+                    {
+                      "key": "Accept",
+                      "value": "application/json"
+                    }
+                  ],
+                  "queryParams": [
+                    {
+                      "key": "limit1",
+                      "value": "<integer>",
+                      "description": "How many items to return at one time (max 100)",
+                      "disabled": false
+                    }
+                  ],
+                  "pathVariables": [],
+                  "body": {
+                    "type": "text",
+                    "content": ""
+                  }
+                },
+                "response": {
+                  "statusCode": 500,
+                  "statusText": "Internal Server Error",
+                  "headers": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": {
+                    "type": "json",
+                    "content": "{\n  \"code\": \"<integer>\",\n  \"message\": \"<string>\"\n}",
+                    "$type": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"code\": {\n      \"type\": \"integer\",\n      \"format\": \"int32\"\n    },\n    \"message\": {\n      \"type\": \"string\"\n    }\n  },\n  \"required\": [\n    \"code\",\n    \"message\"\n  ]\n}"
+                  }
+                }
+              }
+            ],
+            "scripts": []
+          },
+          {
+            "name": "Create Pet record",
+            "description": "",
+            "url": "{{baseUrl}}/pets?limit1=<integer>",
+            "method": "POST",
+            "headers": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "queryParams": [
+              {
+                "key": "limit1",
+                "value": "<integer>",
+                "description": "How many items to return at one time (max 100)",
+                "disabled": false,
+                "$type": "{\"type\":\"object\",\"properties\":{\"value\":{\"type\":\"integer\",\"format\":\"int32\",\"default\":\"<integer>\"}}}"
+              }
+            ],
+            "pathVariables": [],
+            "body": {
+              "type": "json",
+              "content": "{\n  \"message\": \"<string>\",\n  \"statusCode\": \"<integer>\"\n}",
+              "$type": "{\n  \"type\": \"object\",\n  \"example\": {\n    \"statusCode\": \"errno:234\",\n    \"message\": \"Failed to insert record to db - outer\"\n  },\n  \"properties\": {\n    \"statusCode\": {\n      \"type\": \"integer\",\n      \"example\": \"errno:2213\",\n      \"format\": \"int32\"\n    },\n    \"message\": {\n      \"type\": \"string\",\n      \"example\": \"Failed to insert record to db\"\n    }\n  },\n  \"required\": [\n    \"code\",\n    \"message\"\n  ]\n}"
+            },
+            "$kind": "http-request",
+            "examples": [
+              {
+                "name": "unexpected error",
+                "$kind": "http-example",
+                "request": {
+                  "url": "{{baseUrl}}/pets?limit1=<integer>",
+                  "method": "POST",
+                  "headers": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    },
+                    {
+                      "key": "Accept",
+                      "value": "application/json"
+                    }
+                  ],
+                  "queryParams": [
+                    {
+                      "key": "limit1",
+                      "value": "<integer>",
+                      "description": "How many items to return at one time (max 100)",
+                      "disabled": false
+                    }
+                  ],
+                  "pathVariables": [],
+                  "body": {
+                    "type": "json",
+                    "content": "{\n  \"message\": \"<string>\",\n  \"statusCode\": \"<integer>\"\n}"
+                  }
+                },
+                "response": {
+                  "statusCode": 500,
+                  "statusText": "Internal Server Error",
+                  "headers": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": {
+                    "type": "json",
+                    "content": "{\n  \"code\": \"<integer>\",\n  \"message\": \"<string>\"\n}",
+                    "$type": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"code\": {\n      \"type\": \"integer\",\n      \"format\": \"int32\"\n    },\n    \"message\": {\n      \"type\": \"string\"\n    }\n  },\n  \"required\": [\n    \"code\",\n    \"message\"\n  ]\n}"
+                  }
+                }
+              }
+            ],
+            "settings": {},
+            "scripts": []
+          }
+        ]
+      },
+      {
+        "name": "random",
+        "description": "",
+        "$kind": "collection",
+        "scripts": [],
+        "items": [
+          {
+            "name": "List all pets",
+            "description": "",
+            "url": "{{baseUrl}}/pets?limit1=<integer>",
+            "method": "GET",
+            "headers": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "queryParams": [
+              {
+                "key": "limit1",
+                "value": "<integer>",
+                "description": "How many items to return at one time (max 100)",
+                "disabled": false,
+                "$type": "{\"type\":\"object\",\"properties\":{\"value\":{\"type\":\"integer\",\"format\":\"int32\",\"default\":\"<integer>\"}}}"
+              }
+            ],
+            "pathVariables": [],
+            "body": {
+              "type": "text",
+              "content": ""
+            },
+            "$kind": "http-request",
+            "examples": [
+              {
+                "name": "unexpected error",
+                "$kind": "http-example",
+                "request": {
+                  "url": "{{baseUrl}}/pets?limit1=<integer>",
+                  "method": "GET",
+                  "headers": [
+                    {
+                      "key": "Accept",
+                      "value": "application/json"
+                    }
+                  ],
+                  "queryParams": [
+                    {
+                      "key": "limit1",
+                      "value": "<integer>",
+                      "description": "How many items to return at one time (max 100)",
+                      "disabled": false
+                    }
+                  ],
+                  "pathVariables": [],
+                  "body": {
+                    "type": "text",
+                    "content": ""
+                  }
+                },
+                "response": {
+                  "statusCode": 500,
+                  "statusText": "Internal Server Error",
+                  "headers": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": {
+                    "type": "json",
+                    "content": "{\n  \"code\": \"<integer>\",\n  \"message\": \"<string>\"\n}",
+                    "$type": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"code\": {\n      \"type\": \"integer\",\n      \"format\": \"int32\"\n    },\n    \"message\": {\n      \"type\": \"string\"\n    }\n  },\n  \"required\": [\n    \"code\",\n    \"message\"\n  ]\n}"
+                  }
+                }
+              }
+            ],
+            "scripts": []
+          }
+        ]
+      }
+    ]
+  }
+}

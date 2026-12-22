@@ -1,0 +1,257 @@
+{
+  "name": "should map the OAS 3.2 OAuth 2.0 device authorization flow to collection auth and sync its endpoint",
+  "specificationType": "OPENAPI:3.2",
+  "source": {
+    "fixture": "OpenAPI32/deviceAuthorizationFlow",
+    "serviceCommit": "0891be98"
+  },
+  "transforms": [
+    "v3-auth-credential-keys-only"
+  ],
+  "syncOptions": {},
+  "syncAllCollectionVariables": false,
+  "stored": {
+    "id": "000000000000000000000001",
+    "name": "New Collection",
+    "description": "",
+    "$kind": "collection",
+    "variables": [
+      {
+        "key": "baseUrl",
+        "value": "/",
+        "secret": false
+      }
+    ],
+    "auth": [
+      {
+        "id": "auth-000000000000000000000001-0",
+        "name": "oauth2 auth",
+        "credentials": [
+          {
+            "key": "accessTokenUrl",
+            "value": "https://auth.example.com/token"
+          },
+          {
+            "key": "grant_type",
+            "value": "device_authorization"
+          }
+        ],
+        "type": "oauth2"
+      }
+    ],
+    "items": [
+      {
+        "name": "pets",
+        "$kind": "collection",
+        "items": [
+          {
+            "name": "List pets",
+            "url": "{{baseUrl}}/pets",
+            "method": "GET",
+            "headers": [],
+            "$kind": "http-request",
+            "examples": [
+              {
+                "name": "OK",
+                "$kind": "http-example",
+                "request": {
+                  "url": "{{baseUrl}}/pets",
+                  "method": "GET",
+                  "headers": [
+                    {
+                      "key": "Authorization",
+                      "value": "<token>",
+                      "description": "Added as a part of security scheme: oauth2"
+                    }
+                  ],
+                  "queryParams": [],
+                  "pathVariables": [],
+                  "body": {
+                    "type": "none"
+                  }
+                },
+                "response": {
+                  "statusCode": 200,
+                  "statusText": "OK",
+                  "headers": [],
+                  "body": {
+                    "type": "text",
+                    "content": ""
+                  }
+                },
+                "id": "000000000000000000000004"
+              }
+            ],
+            "id": "000000000000000000000003"
+          }
+        ],
+        "id": "000000000000000000000002"
+      }
+    ]
+  },
+  "latest": {
+    "name": "New Collection",
+    "description": "",
+    "$kind": "collection",
+    "variables": [
+      {
+        "key": "baseUrl",
+        "value": "/",
+        "secret": false
+      }
+    ],
+    "scripts": [],
+    "auth": {
+      "credentials": [
+        {
+          "key": "accessTokenUrl",
+          "value": "https://auth.example.com/token"
+        },
+        {
+          "key": "grant_type",
+          "value": "device_authorization"
+        }
+      ],
+      "type": "oauth2"
+    },
+    "items": [
+      {
+        "name": "pets",
+        "description": "",
+        "$kind": "collection",
+        "scripts": [],
+        "items": [
+          {
+            "name": "List pets",
+            "description": "",
+            "url": "{{baseUrl}}/pets",
+            "method": "GET",
+            "queryParams": [],
+            "pathVariables": [],
+            "body": {
+              "type": "text",
+              "content": ""
+            },
+            "$kind": "http-request",
+            "examples": [
+              {
+                "name": "OK",
+                "$kind": "http-example",
+                "request": {
+                  "url": "{{baseUrl}}/pets",
+                  "method": "GET",
+                  "headers": [
+                    {
+                      "key": "Authorization",
+                      "value": "<token>",
+                      "description": "Added as a part of security scheme: oauth2"
+                    }
+                  ],
+                  "queryParams": [],
+                  "pathVariables": [],
+                  "body": {
+                    "type": "text",
+                    "content": ""
+                  }
+                },
+                "response": {
+                  "statusCode": 200,
+                  "statusText": "OK",
+                  "headers": [],
+                  "body": {
+                    "type": "text",
+                    "content": ""
+                  }
+                }
+              }
+            ],
+            "settings": {},
+            "scripts": []
+          }
+        ]
+      }
+    ]
+  },
+  "expected": {
+    "name": "New Collection",
+    "description": "",
+    "$kind": "collection",
+    "variables": [
+      {
+        "key": "baseUrl",
+        "value": "/",
+        "secret": false
+      }
+    ],
+    "scripts": [],
+    "auth": {
+      "credentials": [
+        {
+          "key": "accessTokenUrl",
+          "value": "https://auth.example.com/token"
+        },
+        {
+          "key": "grant_type",
+          "value": "device_authorization"
+        }
+      ],
+      "type": "oauth2"
+    },
+    "items": [
+      {
+        "name": "pets",
+        "description": "",
+        "$kind": "collection",
+        "scripts": [],
+        "items": [
+          {
+            "name": "List pets",
+            "description": "",
+            "url": "{{baseUrl}}/pets",
+            "method": "GET",
+            "queryParams": [],
+            "pathVariables": [],
+            "body": {
+              "type": "text",
+              "content": ""
+            },
+            "$kind": "http-request",
+            "examples": [
+              {
+                "name": "OK",
+                "$kind": "http-example",
+                "request": {
+                  "url": "{{baseUrl}}/pets",
+                  "method": "GET",
+                  "headers": [
+                    {
+                      "key": "Authorization",
+                      "value": "<token>",
+                      "description": "Added as a part of security scheme: oauth2"
+                    }
+                  ],
+                  "queryParams": [],
+                  "pathVariables": [],
+                  "body": {
+                    "type": "text",
+                    "content": ""
+                  }
+                },
+                "response": {
+                  "statusCode": 200,
+                  "statusText": "OK",
+                  "headers": [],
+                  "body": {
+                    "type": "text",
+                    "content": ""
+                  }
+                }
+              }
+            ],
+            "scripts": []
+          }
+        ]
+      }
+    ]
+  }
+}

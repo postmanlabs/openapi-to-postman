@@ -9,6 +9,10 @@ This document describes the available options for syncing OpenAPI specifications
 | syncExamples | boolean | false | Whether to sync response examples from the OpenAPI specification to the collection. When enabled, response examples in the spec will be synced with existing collection responses. | v2 |
 | deleteOrphanedRequests | boolean | false | Whether to delete requests and folders that exist in the collection but no longer exist in the OpenAPI specification. When disabled (default), such orphans are preserved to avoid unintentional data loss. | v2 |
 
+### v3 collections
+
+`syncV3Collection(latest, stored, syncOptions, options)` syncs a collection in the Postman v3 model and takes the same sync options. Its extra `options` are `syncAllCollectionVariables` (sync every variable the specification generates instead of only `baseUrl`), `collectionId` (the root's id, when `stored` has none), `mintId` (mints the ids of created items) and `maxDeleteTargets` (most targets per `delete` op, 400 by default).
+
 ## Usage
 
 ### CLI Usage
