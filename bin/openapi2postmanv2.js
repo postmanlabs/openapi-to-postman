@@ -4,6 +4,7 @@ var _ = require('lodash'),
   Converter = require('../dist/index.js'),
   fs = require('fs'),
   path = require('path'),
+  readSpec = require('./read-spec'),
   availableOptions = require('../lib/options').getOptions('use', { usage: ['CONVERSION'] }),
   availableSyncOptions = require('../lib/options').getSyncOptions('use'),
   inputFile,
@@ -292,14 +293,17 @@ else if (inputFile) {
   // The last commit removed __dirname while reading inputFile
   // this will fix https://github.com/postmanlabs/openapi-to-postman/issues/4
   // inputFile should be read from the cwd, not the path of the executable
-  swaggerData = fs.readFileSync(inputFile, 'utf8');
-
-  if (syncFile) {
-    syncCollection(swaggerData, syncFile);
-  }
-  else {
-    convert(swaggerData);
-  }
+  readSpec(inputFile).then((spec) => {
+    if (syncFile) {
+      syncCollection(spec, syncFile);
+    }
+    else {
+      convert(spec);
+    }
+  }).catch((error) => {
+    console.error(error.message);
+    process.exitCode = 1;
+  });
 }
 else {
   program.emit('--help');
