@@ -6,6 +6,8 @@
 
 -   CLI conversion and sync now include operations and schemas referenced from other files in the specification directory.
 
+## [v6.5.0] - 2026-12-23
+
 ## [v6.4.6] - 2026-12-02
 
 ### Fixed
@@ -764,7 +766,9 @@ Newer releases follow the [Keep a Changelog](https://keepachangelog.com/en/1.0.0
 
 -   Base release
 
-[Unreleased]: https://github.com/postmanlabs/openapi-to-postman/compare/v6.4.6...HEAD
+[Unreleased]: https://github.com/postmanlabs/openapi-to-postman/compare/v6.5.0...HEAD
+
+[v6.5.0]: https://github.com/postmanlabs/openapi-to-postman/compare/v6.4.6...v6.5.0
 
 [v6.4.6]: https://github.com/postmanlabs/openapi-to-postman/compare/v6.4.5...v6.4.6
 
