@@ -696,6 +696,36 @@ describe('The convert v2 Function', function() {
     });
   });
 
+  it('overrides path headers case-insensitively without merging distinct query keys', function(done) {
+    const parameter = (name, location, example) => {
+        return { name, in: location, schema: { type: 'string' }, example };
+      },
+      spec = {
+        openapi: '3.0.3',
+        info: { title: 'Header overrides', version: '1.0.0' },
+        paths: {
+          '/reports': {
+            parameters: [parameter('X-Region', 'header', 'west'), parameter('Region', 'query', 'one')],
+            get: {
+              parameters: [parameter('x-region', 'header', 'east'), parameter('region', 'query', 'two')],
+              responses: { 200: { description: 'OK' } }
+            }
+          }
+        }
+      };
+
+    Converter.convertV2({ type: 'json', data: spec }, { parametersResolution: 'Example' }, (err, result) => {
+      expect(err).to.be.null;
+      const request = result.output[0].data.item[0].item[0].request,
+        regions = request.header.filter((h) => { return h.key.toLowerCase() === 'x-region'; });
+
+      expect(regions).to.have.lengthOf(1);
+      expect(regions[0]).to.include({ key: 'x-region', value: 'east' });
+      expect(_.map(request.url.query, 'key')).to.have.members(['Region', 'region']);
+      done();
+    });
+  });
+
   // Need to handle xml body properly
   it('convertor should add custom header in the response' +
   customHeadersSpec, function(done) {
