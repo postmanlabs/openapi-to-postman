@@ -26,7 +26,6 @@
     5. [Sample usage](#sample-usage)
     6. [Validate function](#validate-function)
 4. [Conversion Schema](#conversion-schema)
-5. [Type-information definitions benchmark](docs/benchmarks/type-information-definitions.md)
 
 ---
 

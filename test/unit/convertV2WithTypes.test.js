@@ -44,7 +44,7 @@ const expect = require('chai').expect,
 
       const ref = schema.$ref,
         pathSegments = ref.slice(2).split('/').map((segment) => {
-          return segment.replace(/~1/g, '/').replace(/~0/g, '~');
+          return decodeURIComponent(segment).replace(/~1/g, '/').replace(/~0/g, '~');
         }),
         target = pathSegments[0] === 'definitions' ? _.get(root.definitions, pathSegments.slice(1)) : _.get(root, pathSegments),
         nextSeen = new Set(seen);
@@ -3919,6 +3919,196 @@ describe('definition-based type references', function() {
     if (cyclic.request) {
       expect(cyclic.request).to.not.have.property('definitions');
     }
+  });
+
+  const convertSpecWithTypes = (spec) => {
+    return new Promise((resolve, reject) => {
+      Converter.convertV2WithTypes({ type: 'string', data: JSON.stringify(spec) }, {}, (err, result) => {
+        if (err) { return reject(err); }
+        resolve(result);
+      });
+    });
+  };
+
+  it('omits readOnly properties, including refs to readOnly targets, from body types', async function() {
+    const schemas = {
+        Owner: { type: 'object', readOnly: true, properties: { ownerId: { type: 'string' } } },
+        User: {
+          type: 'object',
+          properties: {
+            id: { type: 'integer', readOnly: true },
+            name: { type: 'string' },
+            owner: { $ref: '#/components/schemas/Owner' }
+          }
+        }
+      },
+      body = {
+        type: 'object',
+        properties: {
+          user: { $ref: '#/components/schemas/User' },
+          meta: { $ref: '#/components/schemas/Owner' }
+        }
+      },
+      { request, response } = await convertWithTypes(schemas, body, body);
+
+    // Matches the legacy inline projection, which dropped readOnly properties from every body type
+    [request, response].forEach((type) => {
+      expect(Object.keys(type.properties)).to.eql(['user']);
+      expect(type.properties.user).to.deep.equal({ $ref: '#/definitions/User' });
+      expect(Object.keys(type.definitions.User.properties)).to.eql(['name']);
+    });
+  });
+
+  it('stores a definition named __proto__ as an own key', async function() {
+    const result = await convertSpecWithTypes({
+        openapi: '3.0.0',
+        info: { title: 'Type definitions', version: '1.0.0' },
+        paths: {
+          '/types': {
+            post: {
+              requestBody: {
+                content: {
+                  'application/json': {
+                    schema: { type: 'object', properties: { proto: { $ref: '#/components/schemas/__proto__' } } }
+                  }
+                }
+              },
+              responses: { '200': { description: 'OK' } }
+            }
+          }
+        },
+        components: { schemas: { ['__proto__']: { type: 'object', properties: { id: { type: 'string' } } } } }
+      }),
+      request = JSON.parse(result.extractedTypes['post/types'].request.body);
+
+    expect(request.properties.proto).to.deep.equal({ $ref: '#/definitions/__proto__' });
+    expect(Object.prototype.hasOwnProperty.call(request.definitions, '__proto__')).to.be.true;
+    expect(_.get(request.definitions, ['__proto__'])).to.deep.equal({ type: 'object', properties: { id: { type: 'string' } } });
+  });
+
+  it('URI-encodes definition names in local refs', async function() {
+    const { request } = await convertWithTypes({
+        Rates: { type: 'object', properties: { 'rate%': { type: 'number' } } }
+      }, {
+        type: 'object',
+        properties: { rate: { $ref: '#/components/schemas/Rates/properties/rate%25' } }
+      }),
+      validate = ajv.compile(request);
+
+    expect(request.properties.rate).to.deep.equal({ $ref: '#/definitions/rate%25' });
+    expect(request.definitions['rate%']).to.deep.include({ type: 'number' });
+    expect(validate({ rate: 1 })).to.be.true;
+    expect(validate({ rate: 'one' })).to.be.false;
+  });
+
+  it('shares one definition between an alias and its target', async function() {
+    const { request } = await convertWithTypes({
+      Alias: { $ref: '#/components/schemas/Target' },
+      Target: { type: 'object', properties: { id: { type: 'string' } } }
+    }, {
+      type: 'object',
+      properties: {
+        viaAlias: { $ref: '#/components/schemas/Alias' },
+        direct: { $ref: '#/components/schemas/Target' }
+      }
+    });
+
+    expect(request.properties.viaAlias).to.deep.equal({ $ref: '#/definitions/Target' });
+    expect(request.properties.direct).to.deep.equal({ $ref: '#/definitions/Target' });
+    expect(Object.keys(request.definitions)).to.eql(['Target']);
+  });
+
+  it('keeps the deprecated annotation of a referenced target', async function() {
+    const { request } = await convertWithTypes({
+      LegacyStatus: { type: 'string', deprecated: true }
+    }, {
+      type: 'object',
+      properties: { status: { $ref: '#/components/schemas/LegacyStatus' } }
+    });
+
+    expect(request.properties.status).to.deep.equal({ $ref: '#/definitions/LegacyStatus' });
+    expect(request.definitions.LegacyStatus).to.deep.include({ type: 'string', deprecated: true });
+  });
+
+  it('keeps refs in types of referenced urlencoded request bodies', async function() {
+    const result = await convertSpecWithTypes({
+        openapi: '3.0.0',
+        info: { title: 'Type definitions', version: '1.0.0' },
+        paths: {
+          '/types': {
+            post: {
+              requestBody: {
+                content: {
+                  'application/x-www-form-urlencoded': { schema: { $ref: '#/components/schemas/Form' } }
+                }
+              },
+              responses: { '200': { description: 'OK' } }
+            }
+          }
+        },
+        components: {
+          schemas: {
+            Code: { type: 'string', minLength: 2 },
+            Form: {
+              type: 'object',
+              properties: {
+                name: { type: 'string', description: 'Name' },
+                from: { $ref: '#/components/schemas/Code' },
+                to: { $ref: '#/components/schemas/Code' }
+              },
+              required: ['name']
+            }
+          }
+        }
+      }),
+      request = JSON.parse(result.extractedTypes['post/types'].request.body),
+      urlencoded = [];
+
+    new sdk.Collection(result.output[0].data).forEachItem((item) => {
+      urlencoded.push(...item.request.body.toJSON().urlencoded);
+    });
+
+    expect(request).to.deep.include({ $ref: '#/definitions/Form' });
+    expect(request.definitions.Form.properties.from).to.deep.equal({ $ref: '#/definitions/Code' });
+    expect(request.definitions.Form.properties.to).to.deep.equal({ $ref: '#/definitions/Code' });
+    expect(_.map(urlencoded, 'key')).to.eql(['name', 'from', 'to']);
+    expect(_.find(urlencoded, { key: 'name' }).description).to.deep.include({ content: 'Name' });
+  });
+
+  it('produces identical types for operations sharing reusable request bodies and responses', async function() {
+    const operation = {
+        post: {
+          requestBody: { $ref: '#/components/requestBodies/SharedBody' },
+          responses: { '200': { $ref: '#/components/responses/SharedResponse' } }
+        }
+      },
+      sharedSchema = {
+        type: 'object',
+        properties: {
+          home: { $ref: '#/components/schemas/Address' },
+          work: { $ref: '#/components/schemas/Address' }
+        }
+      },
+      result = await convertSpecWithTypes({
+        openapi: '3.0.0',
+        info: { title: 'Type definitions', version: '1.0.0' },
+        paths: { '/first': operation, '/second': operation },
+        components: {
+          schemas: { Address: { type: 'object', properties: { city: { type: 'string' } } } },
+          requestBodies: { SharedBody: { content: { 'application/json': { schema: sharedSchema } } } },
+          responses: {
+            SharedResponse: { description: 'OK', content: { 'application/json': { schema: sharedSchema } } }
+          }
+        }
+      }),
+      first = result.extractedTypes['post/first'],
+      second = result.extractedTypes['post/second'];
+
+    [first.request.body, first.response['200'].body].forEach((body) => {
+      expect(JSON.parse(body).properties.home).to.deep.equal({ $ref: '#/definitions/Address' });
+    });
+    expect(second.request.body).to.equal(first.request.body);
+    expect(second.response['200'].body).to.equal(first.response['200'].body);
   });
 });
 
