@@ -2741,10 +2741,13 @@ let QUERYPARAM = 'query',
     var reqParam = operationParam.slice();
     pathParam.forEach((param) => {
       var dupParamIndex = operationParam.findIndex(function(element) {
-        return element.name === param.name && element.in === param.in &&
-        // the below two conditions because undefined === undefined returns true
-          element.name && param.name &&
-          element.in && param.in;
+        if (!element.name || !param.name || !element.in || element.in !== param.in) {
+          return false;
+        }
+
+        // HTTP header names are case-insensitive. Other parameter names are case-sensitive.
+        return element.in === HEADER ?
+          _.toLower(element.name) === _.toLower(param.name) : element.name === param.name;
       });
       if (dupParamIndex === -1) {
         // if there's no duplicate param in operationParam,
