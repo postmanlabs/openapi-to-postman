@@ -764,7 +764,7 @@ let QUERYPARAM = 'query',
       resolvedSchema;
 
     // .split should return [#, components, schemas, schemaName]
-    // So length should atleast be 4
+    // So length should at least be 4
     if (splitRef.length < 4) {
       // not throwing an error. We didn't find the reference - generate a dummy value
       return { value: `reference ${$ref} not found in the OpenAPI spec` };
@@ -846,7 +846,7 @@ let QUERYPARAM = 'query',
       resolvedExample;
 
     // .split should return [#, components, schemas, schemaName]
-    // So length should atleast be 4
+    // So length should at least be 4
     if (splitRef.length < 4) {
       // not throwing an error. We didn't find the reference - generate a dummy value
       return { value: `reference ${$ref} not found in the OpenAPI spec` };
