@@ -3924,4 +3924,49 @@ describe('The convert v2 Function', function() {
       done();
     });
   });
+
+  it('[Github #1022] Should convert binary arrays to file and objects to JSON in form data', function (done) {
+    const openapi = {
+      openapi: '3.0.3',
+      info: { title: 'Form data', version: '1.0.0' },
+      paths: {
+        '/upload': {
+          post: {
+            requestBody: {
+              content: {
+                'multipart/form-data': {
+                  schema: {
+                    type: 'object',
+                    properties: {
+                      files: { type: 'array', items: { type: 'string', format: 'binary' } },
+                      meta: { type: 'object', properties: { title: { type: 'string', example: 'z' } } }
+                    }
+                  },
+                  encoding: { meta: { contentType: 'application/json' } }
+                }
+              }
+            },
+            responses: { 200: { description: 'OK' } }
+          }
+        }
+      }
+    };
+
+    Converter.convertV2({ type: 'json', data: openapi }, { parametersResolution: 'Example' },
+      (err, conversionResult) => {
+        expect(err).to.be.null;
+        expect(conversionResult.result).to.equal(true);
+
+        const formData = conversionResult.output[0].data.item[0].item[0].request.body.formdata;
+
+        expect(formData).to.have.lengthOf(2);
+        expect(formData[0].key).to.equal('files');
+        expect(formData[0].type).to.equal('file');
+        expect(formData[1].key).to.equal('meta');
+        expect(formData[1].type).to.equal('text');
+        expect(formData[1].value).to.equal('{"title":"z"}');
+        expect(formData[1].contentType).to.equal('application/json');
+        done();
+      });
+  });
 });

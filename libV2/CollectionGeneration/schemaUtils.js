@@ -2762,6 +2762,7 @@ let QUERYPARAM = 'query',
       let requestBodySchema,
         contentType = null,
         paramSchema,
+        fileSchema,
         description,
         param;
 
@@ -2783,7 +2784,10 @@ let QUERYPARAM = 'query',
 
       // TODO: Add handling for headers from encoding
 
-      if (paramSchema && paramSchema.type === 'string' && paramSchema.format === 'binary') {
+      // An array of binary strings is still a file field, which can hold multiple files
+      fileSchema = paramSchema && paramSchema.type === 'array' ? paramSchema.items : paramSchema;
+
+      if (fileSchema && fileSchema.type === 'string' && fileSchema.format === 'binary') {
         param = {
           key,
           value: '',
@@ -2793,7 +2797,7 @@ let QUERYPARAM = 'query',
       else {
         param = {
           key,
-          value: _.toString(value),
+          value: _.isPlainObject(value) ? JSON.stringify(value) : _.toString(value),
           type: 'text'
         };
       }

@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+-   Fixed `multipart/form-data` request bodies in v2 conversion turning object properties into `[object Object]` and arrays of binary strings into text fields. Objects are now JSON-encoded, and arrays of binary strings become file fields.
+
 ## [v6.5.0] - 2026-12-23
 
 ## [v6.4.6] - 2026-12-02
