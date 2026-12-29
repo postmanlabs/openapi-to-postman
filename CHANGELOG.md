@@ -6,6 +6,8 @@
 
 -   Added `syncV3Collection(latest, stored, syncOptions, options)`, a specification → collection sync for collections in the Postman v3 model. It takes the specification-generated collection and the collection as stored (both v3) and returns the writes that sync the stored one: item ops for collection-service's mutate API and a JSON Patch for the collection root, only for what actually changes. It follows the rules of `syncCollection` and takes the same sync options, plus `syncAllCollectionVariables`.
 
+## [v6.5.0] - 2026-12-23
+
 ## [v6.4.6] - 2026-12-02
 
 ### Fixed
@@ -764,7 +766,9 @@ Newer releases follow the [Keep a Changelog](https://keepachangelog.com/en/1.0.0
 
 -   Base release
 
-[Unreleased]: https://github.com/postmanlabs/openapi-to-postman/compare/v6.4.6...HEAD
+[Unreleased]: https://github.com/postmanlabs/openapi-to-postman/compare/v6.5.0...HEAD
+
+[v6.5.0]: https://github.com/postmanlabs/openapi-to-postman/compare/v6.4.6...v6.5.0
 
 [v6.4.6]: https://github.com/postmanlabs/openapi-to-postman/compare/v6.4.5...v6.4.6
 

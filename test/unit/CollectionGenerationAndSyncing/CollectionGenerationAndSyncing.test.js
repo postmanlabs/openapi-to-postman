@@ -276,6 +276,121 @@ const omitFieldsFromCollectionItems = (collection) => {
     expect(syncedCollectionState).to.deep.equal(sanitisedFixtureCollectionFinalState);
   };
 
+describe('Definition-based types during collection syncing', function () {
+  const addressRef = () => { return { $ref: '#/components/schemas/Address' }; },
+    makeSpec = (cityType) => {
+      return {
+        openapi: '3.0.0',
+        info: { title: 'Sync definitions', version: '1.0.0' },
+        paths: {
+          '/addresses': {
+            post: {
+              requestBody: {
+                content: {
+                  'application/json': {
+                    schema: {
+                      type: 'object',
+                      properties: { primary: addressRef(), secondary: addressRef() },
+                      required: ['primary']
+                    }
+                  }
+                }
+              },
+              responses: {
+                200: {
+                  description: 'OK',
+                  content: { 'application/json': { schema: { type: 'array', items: addressRef() } } }
+                }
+              }
+            }
+          }
+        },
+        components: {
+          schemas: {
+            Address: {
+              type: 'object',
+              properties: { street: { type: 'string' }, city: { type: cityType } },
+              required: ['street', 'city']
+            }
+          }
+        }
+      };
+    },
+    firstRequest = (collection) => {
+      const collectionJson = typeof collection.toJSON === 'function' ? collection.toJSON() : collection;
+
+      return collectionJson.item[0].item[0];
+    },
+    validateDefinitions = (types) => {
+      const request = JSON.parse(types['post/addresses'].request.body),
+        response = JSON.parse(types['post/addresses'].response['200'].body),
+        visit = (node, root) => {
+          if (Array.isArray(node)) {
+            node.forEach((item) => { visit(item, root); });
+          }
+          else if (node && typeof node === 'object') {
+            Object.entries(node).forEach(([key, value]) => {
+              if (key === '$ref') {
+                expect(value).to.match(/^#\/definitions\//);
+                expect(root.definitions).to.have.property(value.slice('#/definitions/'.length));
+              }
+              else {
+                visit(value, root);
+              }
+            });
+          }
+        };
+
+      expect(request.properties.primary).to.deep.equal({ $ref: '#/definitions/Address' });
+      expect(request.properties.secondary).to.deep.equal({ $ref: '#/definitions/Address' });
+      expect(request.definitions.Address).to.have.property('type', 'object');
+      expect(response.items).to.deep.equal({ $ref: '#/definitions/Address' });
+      visit(request, request);
+      visit(response, response);
+    };
+
+  for (const syncExamples of [false, true]) {
+    it(`keeps sync behavior with definitions (syncExamples=${syncExamples})`, async function () {
+      const convert = promisify(Converter.convertV2WithTypes),
+        sync = promisify(Converter.syncCollection),
+        initial = await convert({ type: 'json', data: makeSpec('string') }, {}),
+        finalConversion = await convert({ type: 'json', data: makeSpec('integer') }, {}),
+        baselineSynced = await sync(
+          { type: 'json', data: makeSpec('integer') },
+          {},
+          finalConversion.output[0].data,
+          { syncExamples }
+        ),
+        synced = await sync(
+          { type: 'json', data: makeSpec('integer') },
+          {},
+          initial.output[0].data,
+          { syncExamples }
+        ),
+        syncedAgain = await sync(
+          { type: 'json', data: makeSpec('integer') },
+          {},
+          synced.output[0].data,
+          { syncExamples }
+        );
+
+      const syncedState = await sanitiseCollection(synced.output[0].data),
+        syncedAgainState = await sanitiseCollection(syncedAgain.output[0].data),
+        baselineState = await sanitiseCollection(baselineSynced.output[0].data);
+      expect(syncedState).to.deep.equal(baselineState);
+      expect(syncedAgainState).to.deep.equal(baselineState);
+      expect(synced.extractedTypes).to.deep.equal(finalConversion.extractedTypes);
+      expect(syncedAgain.extractedTypes).to.deep.equal(finalConversion.extractedTypes);
+      validateDefinitions(synced.extractedTypes);
+
+      const request = firstRequest(synced.output[0].data);
+      expect(request.request.body.raw).to.include('street');
+      expect(request.response[0].body).to.include('street');
+      expect(JSON.stringify(synced.output[0].data)).to.not.include('#/definitions/');
+    });
+  }
+});
+
 describe('Collection Generation and Syncing Tests', function () {
   // Iterate over each specification type (OpenAPI2, OpenAPI3, OpenAPI31)
   Object.entries(testCases).forEach(([specType, specTestCases]) => {

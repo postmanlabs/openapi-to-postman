@@ -44,6 +44,12 @@ module.exports = {
     // Reset per-conversion issue accumulation (a SchemaPack can be converted more than once).
     context.conversionIssues = [];
 
+    // Type extraction must see the original refs even though normal conversion resolves and mutates
+    // component schemas in place. Capture before any parameter, server, or body processing.
+    if (context.enableTypeFetching && !context.typeSpecComponents) {
+      context.typeSpecComponents = _.cloneDeep(context.specComponents);
+    }
+
     /**
      * Start generating the Bare bone tree that should exist for the schema
      */
