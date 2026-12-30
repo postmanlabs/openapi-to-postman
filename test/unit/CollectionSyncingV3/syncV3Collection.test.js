@@ -420,6 +420,21 @@ describe('syncV3Collection', function () {
         .to.eql(['http-example', 'http-example']);
     });
 
+    it('keeps an example request body (and its formatting) when the merged content is the same', function () {
+      const withBody = (content) => {
+        return [example('OK', 200, { request: { url: '{{baseUrl}}/pets', method: 'GET', body: { type: 'json', content } } })];
+      };
+
+      [{}, { syncExamples: true }].forEach((syncOptions) => {
+        expect(syncExamples(withBody('{\n  "id": 1\n}'), withBody('{"id":1}'), syncOptions).ops).to.be.empty;
+
+        const { ops, synced } = syncExamples(withBody('{"id": 1, "name": "x"}'), withBody('{"id":1}'), syncOptions);
+
+        expect(ops).to.have.length(1);
+        expect(JSON.parse(synced.items[0].examples[0].request.body.content)).to.eql({ id: 1, name: 'x' });
+      });
+    });
+
     it('keeps surplus stored examples of a code the spec still has', function () {
       const { synced } = syncExamples([example('OK', 200)], [example('a', 200), example('b', 200)]);
 

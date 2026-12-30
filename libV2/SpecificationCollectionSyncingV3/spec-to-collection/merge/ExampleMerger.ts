@@ -51,7 +51,8 @@ function mergeExampleRequest(
   const merged = mergeRequestData(latest, stored, syncOptions);
 
   if (!(preserveRequest && syncOptions.syncExamples)) {
-    return merged;
+    // An unchanged body keeps its stored formatting
+    return isSameBody(merged.body, stored.body) ? { ...merged, body: stored.body } : merged;
   }
 
   return {
