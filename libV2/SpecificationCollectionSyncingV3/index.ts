@@ -9,6 +9,7 @@
  */
 import { emitOps, mintObjectId, WorkingNode } from './spec-to-collection/patch';
 import { SyncContext, syncLevel } from './spec-to-collection';
+import { alignServerVariableKeys } from './spec-to-collection/servers';
 import { applySpecificationTypes } from './spec-to-collection/types';
 import {
   DEFAULT_SYNC_OPTIONS,
@@ -57,6 +58,11 @@ export function syncV3Collection(
       mintId
     },
     root = WorkingNode.fromStored(stored, mintId);
+
+  // With every variable synced, none is renamed or dropped
+  if (!context.syncAllCollectionVariables) {
+    alignServerVariableKeys(latest, root);
+  }
 
   syncLevel(latest, root, context, true);
   applySpecificationTypes(root, latest);

@@ -111,11 +111,6 @@ export const V3_AUTH_CREDENTIAL_KEYS: Record<string, readonly string[]> = {
 };
 
 /**
- * Collection variables synced by default
- */
-export const DEFAULT_SYNCED_VARIABLE_KEYS: readonly string[] = ['baseUrl'];
-
-/**
  * Most targets one `delete` op carries (collection-service's limit)
  */
 export const MAX_DELETE_TARGETS = 400;

@@ -11,7 +11,7 @@ This document describes the available options for syncing OpenAPI specifications
 
 ### v3 collections
 
-`syncV3Collection(latest, stored, syncOptions, options)` syncs a collection in the Postman v3 model and takes the same sync options. Its extra `options` are `syncAllCollectionVariables` (sync every variable the specification generates instead of only `baseUrl`), `collectionId` (the root's id, when `stored` has none), `mintId` (mints the ids of created items) and `maxDeleteTargets` (most targets per `delete` op, an integer from 1 to 400, 400 by default).
+`syncV3Collection(latest, stored, syncOptions, options)` syncs a collection in the Postman v3 model and takes the same sync options. Its extra `options` are `syncAllCollectionVariables` (sync every variable the specification generates, never dropping any, instead of only the `baseUrl*` server variables and those they reference), `collectionId` (the root's id, when `stored` has none), `mintId` (mints the ids of created items) and `maxDeleteTargets` (most targets per `delete` op, an integer from 1 to 400, 400 by default).
 
 ## Usage
 

@@ -94,6 +94,60 @@ function splitOutsideVariables(value: string, mask: string, separator: string): 
 }
 
 /**
+ * Where the host (user info and port included) of a URL is: after the protocol, up to the first `/`.
+ * @param {string} baseMask - The variable mask of the URL's part before its query string and hash
+ * @returns {{ start: number, end: number }} Its position; `end` is the mask's length when the URL has no path
+ */
+function locateHost(baseMask: string): { start: number; end: number } {
+  // Backslashes outside variables count as path separators
+  const mask = baseMask.replace(/\\/g, '/'),
+    protocolIndex = mask.indexOf(PROTOCOL_SEPARATOR);
+
+  let start = 0;
+
+  if (protocolIndex !== -1) {
+    start = protocolIndex + PROTOCOL_SEPARATOR.length;
+
+    // `protocol:////host/path` -> `protocol://host/path`, and `file:////path` -> `file:///path`
+    const leadingSlashes = (/^\/+/).exec(mask.slice(start))?.[0].length ?? 0,
+      isFile = mask.slice(0, protocolIndex).toLowerCase() === FILE_PROTOCOL;
+
+    start += leadingSlashes - (leadingSlashes > 0 && isFile ? 1 : 0);
+  }
+
+  const pathIndex = mask.indexOf('/', start);
+
+  return { start, end: pathIndex === -1 ? mask.length : pathIndex };
+}
+
+/**
+ * The host of a URL, user info and port included.
+ * @param {string} url - The URL
+ * @returns {string} The host, empty when the URL has none
+ */
+export function getV3UrlHost(url: string): string {
+  const { base, baseMask } = splitUrl(url),
+    { start, end } = locateHost(baseMask);
+
+  return base.slice(start, end);
+}
+
+/**
+ * A URL with its host replaced, everything else kept as it is.
+ * @param {string} url - The URL
+ * @param {Function} mapHost - Gives the new host from the current one
+ * @returns {string} The URL
+ */
+export function mapV3UrlHost(url: string, mapHost: (host: string) => string): string {
+  const { baseMask } = splitUrl(url),
+    { start, end } = locateHost(baseMask),
+    // `splitUrl` positions are relative to the URL without its leading whitespace
+    offset = url.length - url.trimStart().length;
+
+  return url.slice(0, offset + start) + mapHost(url.slice(offset + start, offset + end)) + url.slice(offset + end);
+}
+
+/**
  * The path segments of a URL, as postman-collection parses them (`Url.parse(url).path`): everything after
  * the first `/` that follows the protocol and host, split on `/`. `undefined` when the URL has no path.
  * @param {string | undefined} url - The URL
@@ -104,35 +158,14 @@ export function getV3UrlPathSegments(url: string | undefined): string[] | undefi
     return undefined;
   }
 
-  let { base, baseMask: mask } = splitUrl(url);
+  const { base, baseMask } = splitUrl(url),
+    { end } = locateHost(baseMask);
 
-  // Backslashes outside variables count as path separators
-  base = splitOutsideVariables(base, mask, '\\').join('/');
-  mask = mask.replace(/\\/g, '/');
-
-  const protocolIndex = mask.indexOf(PROTOCOL_SEPARATOR);
-
-  if (protocolIndex !== -1) {
-    const protocol = base.slice(0, protocolIndex);
-
-    base = base.slice(protocolIndex + PROTOCOL_SEPARATOR.length);
-    mask = mask.slice(protocolIndex + PROTOCOL_SEPARATOR.length);
-
-    // `protocol:////host/path` -> `protocol://host/path`, and `file:////path` -> `file:///path`
-    const leadingSlashes = (/^\/+/).exec(mask)?.[0].length ?? 0,
-      keep = leadingSlashes > 0 && protocol.toLowerCase() === FILE_PROTOCOL ? 1 : 0;
-
-    base = base.slice(leadingSlashes - keep);
-    mask = mask.slice(leadingSlashes - keep);
-  }
-
-  const pathIndex = mask.indexOf('/');
-
-  if (pathIndex === -1) {
+  if (end === baseMask.length) {
     return undefined;
   }
 
-  return splitOutsideVariables(base.slice(pathIndex + 1), mask.slice(pathIndex + 1), '/');
+  return splitOutsideVariables(base.slice(end + 1), baseMask.slice(end + 1).replace(/\\/g, '/'), '/');
 }
 
 /**

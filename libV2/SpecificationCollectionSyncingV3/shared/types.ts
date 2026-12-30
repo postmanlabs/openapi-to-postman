@@ -121,7 +121,7 @@ export type SyncOptions = {
  * Options of {@link syncV3Collection} beyond the sync options.
  */
 export type SyncV3CollectionOptions = {
-  /** Sync every collection variable of the specification instead of only `baseUrl` (RAML) */
+  /** Sync every collection variable of the specification, never dropping any, instead of only `baseUrl*` (RAML) */
   syncAllCollectionVariables?: boolean;
   /** Id of the collection root, the parent of created top-level items; defaults to `stored.id` */
   collectionId?: string;

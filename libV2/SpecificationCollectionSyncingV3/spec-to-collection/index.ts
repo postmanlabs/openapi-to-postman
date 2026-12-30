@@ -20,8 +20,9 @@ import {
 import { mergeExamples, mergeRequest } from './merge';
 import { WorkingNode } from './patch';
 import { getRequestIdentifier } from './path';
+import { syncVariables } from './servers';
 
-import { DEFAULT_SYNCED_VARIABLE_KEYS, NODE_KINDS, SyncOptions, V3Node, V3Variable, isRecord } from '../shared';
+import { NODE_KINDS, SyncOptions, V3Node, isRecord } from '../shared';
 
 /**
  * What every level of the walk needs.
@@ -52,65 +53,6 @@ function deleteOrphanedFolder(folder: WorkingNode): void {
       child.deleted = true;
     }
   });
-}
-
-/**
- * The last variable with a key (postman-collection's `VariableList#one` keeps the last of duplicates).
- * @param {V3Variable[]} variables - The variables
- * @param {string} key - The key
- * @returns {V3Variable | undefined} The variable
- */
-function lastVariable(variables: V3Variable[], key: string): V3Variable | undefined {
-  for (let index = variables.length - 1; index >= 0; index--) {
-    if (variables[index]?.key === key) {
-      return variables[index];
-    }
-  }
-
-  return undefined;
-}
-
-/**
- * Syncs the collection variables: `baseUrl` (every specification variable with
- * `syncAllCollectionVariables`) takes the specification's value, or is added when missing. Variables the
- * specification doesn't have are never deleted, since the user may have added them.
- * @param {V3Node} latest - The specification-generated collection
- * @param {WorkingNode} root - The collection root
- * @param {boolean} syncAllCollectionVariables - Whether to sync every specification variable
- */
-function syncVariables(latest: V3Node, root: WorkingNode, syncAllCollectionVariables: boolean): void {
-  const latestVariables = (Array.isArray(latest.variables) ? latest.variables : []) as V3Variable[],
-    storedVariables = root.get('variables'),
-    variables = (Array.isArray(storedVariables) ? storedVariables : []).map((variable: V3Variable) => {
-      return { ...variable };
-    }),
-    keys = syncAllCollectionVariables
-      ? latestVariables
-        .map((variable) => {
-          return variable?.key;
-        })
-        .filter((key): key is string => {
-          return Boolean(key);
-        })
-      : DEFAULT_SYNCED_VARIABLE_KEYS;
-
-  keys.forEach((key) => {
-    const latestVariable = lastVariable(latestVariables, key),
-      variable = lastVariable(variables, key);
-
-    if (!latestVariable) {
-      return;
-    }
-
-    if (variable) {
-      variable.value = latestVariable.value;
-    }
-    else {
-      variables.push({ ...latestVariable });
-    }
-  });
-
-  root.set('variables', variables);
 }
 
 /**

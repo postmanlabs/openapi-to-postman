@@ -577,7 +577,7 @@ describe('syncV3Collection', function () {
       return Object.entries(values).map(([key, value]) => { return { key, value }; });
     };
 
-    it('syncs baseUrl only, keeping the others and those the user added', function () {
+    it('syncs server variables only, keeping the others and those the user added', function () {
       const stored = withIds(collection([], { variables: variables({ baseUrl: 'old', version: 'v1', mine: 'x' }) })),
         latest = collection([], { variables: variables({ baseUrl: 'new', version: 'v2', region: 'eu' }) });
 
@@ -591,6 +591,136 @@ describe('syncV3Collection', function () {
         { synced } = syncAndApply(latest, stored, {}, { syncAllCollectionVariables: true });
 
       expect(synced.variables).to.eql(variables({ baseUrl: 'new', version: 'v2', mine: 'x', region: 'eu' }));
+    });
+
+    // Syncs twice: the second sync must write nothing
+    const syncServers = (latest, stored, syncOptions, options) => {
+        const input = withIds(stored),
+          { synced } = syncAndApply(latest, input, syncOptions, options),
+          resync = sync(latest, synced, syncOptions, options);
+
+        expect(resync.ops, 'item ops on re-sync').to.be.empty;
+        expect(resync.rootPatch, 'root patch on re-sync').to.be.empty;
+
+        return synced;
+      },
+      get = (name, url, fields) => { return request(name, 'GET', url, fields); };
+
+    it('adds, updates and drops baseUrl* variables', function () {
+      const synced = syncServers(
+        collection([], { variables: variables({ baseUrl: 'https://api', baseUrl1: 'https://staging' }) }),
+        collection([], { variables: variables({ baseUrl: 'https://old', baseUrl2: 'https://gone', keepMe: 'mine' }) })
+      );
+
+      expect(synced.variables)
+        .to.eql(variables({ baseUrl: 'https://api', keepMe: 'mine', baseUrl1: 'https://staging' }));
+    });
+
+    it('adds the variable of a new path server along with the request URL that uses it', function () {
+      const synced = syncServers(
+        collection([get('A', '{{baseUrl1}}/a')], { variables: variables({ baseUrl: 'https://x', baseUrl1: 'https://y' }) }),
+        collection([get('A', '{{baseUrl}}/a')], { variables: variables({ baseUrl: 'https://x' }) })
+      );
+
+      expect(synced.items[0].url).to.equal('{{baseUrl1}}/a');
+      expect(synced.variables).to.eql(variables({ baseUrl: 'https://x', baseUrl1: 'https://y' }));
+    });
+
+    it('adds missing variables referenced by baseUrl* without overwriting stored ones', function () {
+      const synced = syncServers(
+        collection([], { variables: variables({
+          baseUrl: 'https://{{region}}.x', region: 'us', baseUrl1: 'https://y/{{version}}', version: 'v2', other: 'o'
+        }) }),
+        collection([], { variables: variables({ baseUrl: 'https://{{region}}.x', region: 'eu' }) })
+      );
+
+      expect(synced.variables).to.eql(variables({
+        baseUrl: 'https://{{region}}.x', region: 'eu', baseUrl1: 'https://y/{{version}}', version: 'v2'
+      }));
+    });
+
+    it('keeps a removed baseUrl* variable while an orphan still uses it, and drops it with the orphan', function () {
+      const latest = collection([get('pets', '{{baseUrl}}/pets')], { variables: variables({ baseUrl: 'https://x' }) }),
+        stored = () => {
+          return collection([
+            get('pets', '{{baseUrl}}/pets'),
+            get('legacy', '{{baseUrl1}}/legacy')
+          ], { variables: variables({ baseUrl: 'https://x', baseUrl1: 'https://legacy', baseUrl2: 'https://unused' }) });
+        };
+
+      expect(syncServers(latest, stored()).variables)
+        .to.eql(variables({ baseUrl: 'https://x', baseUrl1: 'https://legacy' }));
+      expect(syncServers(latest, stored(), { deleteOrphanedRequests: true }).variables)
+        .to.eql(variables({ baseUrl: 'https://x' }));
+    });
+
+    it('moves orphans and preserved examples along when baseUrl* keys shift', function () {
+      const ok = (url) => { return example('ok', 200, { request: { url, method: 'GET' } }); },
+        synced = syncServers(
+          collection([get('pets', '{{baseUrl2}}/pets', {
+            examples: [ok('{{baseUrl2}}/pets'), ok('{{baseUrl2}}/pets')]
+          })], { variables: variables({ baseUrl: 'https://x', baseUrl1: 'https://eu', baseUrl2: 'https://pets' }) }),
+          collection([
+            get('pets', '{{baseUrl1}}/pets', {
+              examples: [ok('{{baseUrl1}}/pets'), ok('{{baseUrl1}}/pets?saved={{baseUrl1}}')]
+            }),
+            folder('old', [get('legacy', 'https://{{baseUrl2}}:80/{{baseUrl2}}')])
+          ], { variables: variables({ baseUrl: 'https://x', baseUrl1: 'https://pets', baseUrl2: 'https://legacy' }) }),
+          { syncExamples: true }
+        );
+
+      expect(synced.items[0].url).to.equal('{{baseUrl2}}/pets');
+      // Only the host's references are server references
+      expect(synced.items[0].examples.map((entry) => { return entry.request.url; }))
+        .to.eql(['{{baseUrl2}}/pets', '{{baseUrl2}}/pets?saved={{baseUrl1}}']);
+      expect(synced.items[1].items[0].url).to.equal('https://{{baseUrl3}}:80/{{baseUrl2}}');
+      expect(synced.variables).to.eql(variables({
+        baseUrl: 'https://x', baseUrl2: 'https://pets', baseUrl3: 'https://legacy', baseUrl1: 'https://eu'
+      }));
+    });
+
+    it('keeps the stored baseUrl* variables when the spec has none', function () {
+      const stored = variables({ baseUrl: 'https://x', baseUrl1: 'https://y' });
+
+      expect(syncServers(collection([]), collection([], { variables: stored })).variables).to.eql(stored);
+    });
+
+    it('settles when servers share a URL', function () {
+      const same = variables({ baseUrl: 'https://x', baseUrl1: 'https://x', mine: '1' }),
+        items = () => { return [get('A', '{{baseUrl}}/a'), get('B', '{{baseUrl1}}/b')]; };
+
+      expect(syncServers(collection(items(), { variables: same.slice(0, 2) }), collection(items(), { variables: same }))
+        .variables).to.eql(same);
+
+      // The spec only has one of the two: the other's requests move to it
+      const synced = syncServers(
+        collection([get('A', '{{baseUrl}}/a')], { variables: same.slice(0, 1) }), collection(items(), { variables: same })
+      );
+
+      expect(synced.items[1].url).to.equal('{{baseUrl}}/b');
+      expect(synced.variables).to.eql(variables({ baseUrl: 'https://x', mine: '1' }));
+    });
+
+    it('keeps a baseUrl* variable used by an item it does not sync', function () {
+      const synced = syncServers(
+        collection([], { variables: variables({ baseUrl: 'https://x' }) }),
+        collection([{ $kind: 'graphql-request', name: 'Gql', url: '{{baseUrl1}}/graphql' }], {
+          variables: variables({ baseUrl: 'https://x', baseUrl1: 'https://gql' })
+        })
+      );
+
+      expect(synced.variables).to.eql(variables({ baseUrl: 'https://x', baseUrl1: 'https://gql' }));
+    });
+
+    it('never drops or renames baseUrl* variables with syncAllCollectionVariables', function () {
+      const synced = syncServers(
+        collection([], { variables: variables({ baseUrl: 'https://y' }) }),
+        collection([], { variables: variables({ baseUrl: 'https://x', baseUrl1: 'https://y' }) }),
+        {},
+        { syncAllCollectionVariables: true }
+      );
+
+      expect(synced.variables).to.eql(variables({ baseUrl: 'https://y', baseUrl1: 'https://y' }));
     });
   });
 });
