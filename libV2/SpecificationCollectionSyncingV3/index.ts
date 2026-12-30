@@ -44,6 +44,12 @@ export function syncV3Collection(
     throw new Error('syncV3Collection: the stored collection has no id; pass options.collectionId');
   }
 
+  const maxDeleteTargets = options.maxDeleteTargets ?? MAX_DELETE_TARGETS;
+
+  if (!Number.isInteger(maxDeleteTargets) || maxDeleteTargets < 1 || maxDeleteTargets > MAX_DELETE_TARGETS) {
+    throw new Error(`syncV3Collection: options.maxDeleteTargets must be an integer from 1 to ${MAX_DELETE_TARGETS}`);
+  }
+
   const mintId = options.mintId ?? mintObjectId,
     context: SyncContext = {
       syncOptions: { ...DEFAULT_SYNC_OPTIONS, ...(syncOptions ?? {}) },
@@ -55,5 +61,5 @@ export function syncV3Collection(
   syncLevel(latest, root, context, true);
   applySpecificationTypes(root, latest);
 
-  return emitOps(root, collectionId, options.maxDeleteTargets ?? MAX_DELETE_TARGETS);
+  return emitOps(root, collectionId, maxDeleteTargets);
 }

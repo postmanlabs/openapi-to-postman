@@ -127,7 +127,7 @@ export type SyncV3CollectionOptions = {
   collectionId?: string;
   /** Mints the id of a created node; defaults to a random 24-hex-character ObjectId */
   mintId?: () => string;
-  /** Most targets one `delete` op carries; defaults to 400 (collection-service's limit) */
+  /** Most targets one `delete` op carries, an integer from 1 to 400 (collection-service's limit, the default) */
   maxDeleteTargets?: number;
 };
 

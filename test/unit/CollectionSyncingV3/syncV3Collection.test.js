@@ -156,6 +156,22 @@ describe('syncV3Collection', function () {
       expect(() => { syncV3Collection(collection([]), { $kind: 'collection', items: [] }); })
         .to.throw(/collectionId/);
     });
+
+    it('requires maxDeleteTargets to be an integer from 1 to 400', function () {
+      const stored = withIds(collection([
+          request('A', 'GET', '{{baseUrl}}/a'), request('B', 'GET', '{{baseUrl}}/b')
+        ])),
+        deletes = (maxDeleteTargets) => {
+          return sync(collection([]), stored, { deleteOrphanedRequests: true }, { maxDeleteTargets }).ops;
+        };
+
+      [0, -1, NaN, 1.5, 401, Infinity, '10'].forEach((value) => {
+        expect(() => { deletes(value); }, String(value)).to.throw('maxDeleteTargets must be an integer from 1 to 400');
+      });
+
+      expect(deletes(1).map((op) => { return op.payload.length; })).to.eql([1, 1]);
+      expect(deletes(400).map((op) => { return op.payload.length; })).to.eql([2]);
+    });
   });
 
   describe('URLs and request identity', function () {
