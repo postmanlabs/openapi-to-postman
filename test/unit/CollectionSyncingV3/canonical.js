@@ -106,20 +106,19 @@ const RAW_BODY_TYPES = new Set(['text', 'json', 'xml', 'html', 'javascript', 'ya
 
     Object.keys(value).forEach((member) => {
       if (
-        member === 'id' ||
+        (member === 'id' && (value.$kind !== undefined || key === 'auth' || key === 'authEntry')) ||
         ((key === 'auth' || key === 'authEntry') && member === 'name') ||
         (member === 'disabled' && value[member] === false)
       ) {
         return;
       }
 
-      let memberValue = value[member];
-
-      if (member === 'content' && typeof memberValue === 'string' && RAW_BODY_TYPES.has(value.type)) {
-        memberValue = parseJSONContent(memberValue);
-      }
-
-      const canonicalMember = canonical(memberValue, member);
+      const memberValue = value[member],
+        // Body content is payload, not model: it is compared as it is, its own ids and empty values included
+        canonicalMember =
+          member === 'content' && typeof memberValue === 'string' && RAW_BODY_TYPES.has(value.type)
+            ? parseJSONContent(memberValue)
+            : canonical(memberValue, member);
 
       if (canonicalMember !== undefined) {
         result[member] = canonicalMember;

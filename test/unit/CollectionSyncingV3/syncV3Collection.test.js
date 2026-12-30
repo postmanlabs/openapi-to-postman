@@ -9,6 +9,7 @@ const { expect } = require('chai'),
     withQueryParams
   } = require('../../../dist/libV2/SpecificationCollectionSyncingV3/spec-to-collection/path'),
   { applyOps } = require('./applyV3MutationOps.js'),
+  { canonical } = require('./canonical.js'),
   STORED_ID = 'c0000000000000000000000c',
   mintIds = () => {
     let counter = 0;
@@ -66,6 +67,20 @@ const { expect } = require('chai'),
 
     return Object.assign({ synced: applyOps(stored, result.ops, result.rootPatch) }, result);
   };
+
+describe('canonical (fixture comparison)', function () {
+  it('ignores node and auth ids, but nothing inside a JSON body', function () {
+    const node = (id, content) => {
+      return { $kind: 'http-request', id, auth: { id, type: 'basic' }, body: { type: 'json', content } };
+    };
+
+    expect(canonical(node('a', '{"id":1}'))).to.eql(canonical(node('b', '{ "id": 1 }')));
+
+    ['{"id":2}', '{"id":1,"disabled":false}', '{"id":1,"items":[]}', '{"id":1,"name":null}'].forEach((content) => {
+      expect(canonical(node('a', content)), content).to.not.eql(canonical(node('a', '{"id":1}')));
+    });
+  });
+});
 
 describe('syncV3Collection', function () {
   describe('writes only real changes', function () {
