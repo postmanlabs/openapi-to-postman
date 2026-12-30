@@ -107,9 +107,7 @@ export function getV3UrlPathSegments(url: string | undefined): string[] | undefi
   let { base, baseMask: mask } = splitUrl(url);
 
   // Backslashes outside variables count as path separators
-  base = Array.from(base, (char, index) => {
-    return mask[index] === '\\' ? '/' : char;
-  }).join('');
+  base = splitOutsideVariables(base, mask, '\\').join('/');
   mask = mask.replace(/\\/g, '/');
 
   const protocolIndex = mask.indexOf(PROTOCOL_SEPARATOR);

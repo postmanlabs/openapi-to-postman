@@ -178,7 +178,8 @@ describe('syncV3Collection', function () {
     const urls = [
       '{{baseUrl}}/pets/:id?x=1#h', 'https://api.x.com:8443/v1/pets', '/pets', '{{baseUrl}}', 'http://u:p@h.com/a/b/',
       'pets/{{id}}', '{{baseUrl}}/a//b', '{{base/Url}}/a?{{q?x}}=1', 'file:////etc/hosts', 'http:///x.com/a',
-      '  {{baseUrl}}/a\\b', '{{baseUrl}}/a#frag?not-query', ''
+      '  {{baseUrl}}/a\\b', '{{baseUrl}}/a#frag?not-query', '',
+      'https://x.test/😀\\pets', '{{baseUrl}}/😀\\a\\{{b\\c}}'
     ];
 
     urls.forEach((url) => {
