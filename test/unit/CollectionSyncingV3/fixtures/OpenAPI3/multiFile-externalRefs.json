@@ -1,0 +1,196 @@
+{
+  "name": "should handle external references to other OpenAPI files",
+  "specificationType": "OPENAPI:3.0",
+  "source": {
+    "fixture": "OpenAPI3/multiFileSpecs/externalRefs",
+    "serviceCommit": "0891be98"
+  },
+  "transforms": [
+    "v2-only-raw-header-family-dropped"
+  ],
+  "syncOptions": {},
+  "syncAllCollectionVariables": false,
+  "stored": {
+    "id": "000000000000000000000001",
+    "name": "New Collection",
+    "description": "Testing external references to other OpenAPI files",
+    "$kind": "collection",
+    "variables": [
+      {
+        "key": "baseUrl",
+        "value": "/",
+        "secret": false
+      }
+    ],
+    "items": [
+      {
+        "name": "store",
+        "$kind": "collection",
+        "items": [
+          {
+            "name": "Create order",
+            "url": "{{baseUrl}}/store/order",
+            "method": "POST",
+            "headers": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "type": "json",
+              "content": "{\n  \"id\": \"<long>\",\n  \"petId\": \"<long>\",\n  \"quantity\": \"<integer>\",\n  \"shipDate\": \"<dateTime>\",\n  \"status\": \"placed\",\n  \"complete\": false\n}"
+            },
+            "$kind": "http-request",
+            "examples": [
+              {
+                "name": "Order created",
+                "$kind": "http-example",
+                "request": {
+                  "url": "{{baseUrl}}/store/order",
+                  "method": "POST",
+                  "headers": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    },
+                    {
+                      "key": "Accept",
+                      "value": "application/json"
+                    }
+                  ],
+                  "queryParams": [],
+                  "pathVariables": [],
+                  "body": {
+                    "type": "json",
+                    "content": "{\n  \"id\": \"<long>\",\n  \"petId\": \"<long>\",\n  \"quantity\": \"<integer>\",\n  \"shipDate\": \"<dateTime>\",\n  \"status\": \"placed\",\n  \"complete\": false\n}"
+                  }
+                },
+                "response": {
+                  "statusCode": 200,
+                  "statusText": "OK",
+                  "headers": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": {
+                    "type": "json",
+                    "content": "{\n  \"id\": \"<long>\",\n  \"petId\": \"<long>\",\n  \"quantity\": \"<integer>\",\n  \"shipDate\": \"<dateTime>\",\n  \"status\": \"placed\",\n  \"complete\": false\n}"
+                  }
+                },
+                "id": "000000000000000000000004"
+              }
+            ],
+            "id": "000000000000000000000003"
+          }
+        ],
+        "id": "000000000000000000000002"
+      }
+    ]
+  },
+  "latest": {
+    "name": "New Collection",
+    "description": "Testing external references to other OpenAPI files",
+    "$kind": "collection",
+    "variables": [
+      {
+        "key": "baseUrl",
+        "value": "/",
+        "secret": false
+      }
+    ],
+    "scripts": [],
+    "items": []
+  },
+  "expected": {
+    "name": "New Collection",
+    "description": "Testing external references to other OpenAPI files",
+    "$kind": "collection",
+    "variables": [
+      {
+        "key": "baseUrl",
+        "value": "/",
+        "secret": false
+      }
+    ],
+    "scripts": [],
+    "items": [
+      {
+        "name": "store",
+        "$kind": "collection",
+        "scripts": [],
+        "items": [
+          {
+            "name": "Create order",
+            "url": "{{baseUrl}}/store/order",
+            "method": "POST",
+            "headers": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "queryParams": [],
+            "pathVariables": [],
+            "body": {
+              "type": "json",
+              "content": "{\n  \"id\": \"<long>\",\n  \"petId\": \"<long>\",\n  \"quantity\": \"<integer>\",\n  \"shipDate\": \"<dateTime>\",\n  \"status\": \"placed\",\n  \"complete\": false\n}"
+            },
+            "$kind": "http-request",
+            "examples": [
+              {
+                "name": "Order created",
+                "$kind": "http-example",
+                "request": {
+                  "url": "{{baseUrl}}/store/order",
+                  "method": "POST",
+                  "headers": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    },
+                    {
+                      "key": "Accept",
+                      "value": "application/json"
+                    }
+                  ],
+                  "queryParams": [],
+                  "pathVariables": [],
+                  "body": {
+                    "type": "json",
+                    "content": "{\n  \"id\": \"<long>\",\n  \"petId\": \"<long>\",\n  \"quantity\": \"<integer>\",\n  \"shipDate\": \"<dateTime>\",\n  \"status\": \"placed\",\n  \"complete\": false\n}"
+                  }
+                },
+                "response": {
+                  "statusCode": 200,
+                  "statusText": "OK",
+                  "headers": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": {
+                    "type": "json",
+                    "content": "{\n  \"id\": \"<long>\",\n  \"petId\": \"<long>\",\n  \"quantity\": \"<integer>\",\n  \"shipDate\": \"<dateTime>\",\n  \"status\": \"placed\",\n  \"complete\": false\n}"
+                  }
+                }
+              }
+            ],
+            "scripts": []
+          }
+        ]
+      }
+    ]
+  }
+}

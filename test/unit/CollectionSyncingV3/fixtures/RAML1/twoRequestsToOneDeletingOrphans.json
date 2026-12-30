@@ -1,0 +1,172 @@
+{
+  "name": "should delete the dropped request when a path goes from two requests to one, with deleteOrphanedRequests",
+  "specificationType": "RAML:1.0",
+  "source": {
+    "fixture": "RAML1/syncScenarios.js#twoRequestsToOneDeletingOrphans",
+    "serviceCommit": "0891be98"
+  },
+  "transforms": [],
+  "syncOptions": {
+    "syncExamples": false,
+    "deleteOrphanedRequests": true
+  },
+  "syncAllCollectionVariables": true,
+  "stored": {
+    "id": "000000000000000000000001",
+    "name": "Orders API",
+    "description": "",
+    "$kind": "collection",
+    "variables": [
+      {
+        "key": "baseUrl",
+        "value": "https://api.example.com",
+        "secret": false
+      }
+    ],
+    "items": [
+      {
+        "name": "orders",
+        "$kind": "collection",
+        "items": [
+          {
+            "name": "/orders",
+            "url": "{{baseUrl}}/orders",
+            "method": "GET",
+            "headers": [],
+            "$kind": "http-request",
+            "examples": [],
+            "id": "000000000000000000000003"
+          },
+          {
+            "name": "/orders",
+            "url": "{{baseUrl}}/orders",
+            "method": "POST",
+            "headers": [],
+            "$kind": "http-request",
+            "examples": [],
+            "id": "000000000000000000000004"
+          }
+        ],
+        "id": "000000000000000000000002"
+      }
+    ]
+  },
+  "latest": {
+    "name": "Orders API",
+    "description": "",
+    "$kind": "collection",
+    "variables": [
+      {
+        "key": "baseUrl",
+        "value": "https://api.example.com",
+        "secret": false
+      }
+    ],
+    "scripts": [],
+    "items": [
+      {
+        "name": "orders",
+        "description": "",
+        "$kind": "collection",
+        "scripts": [],
+        "items": [
+          {
+            "name": "/orders",
+            "url": "{{baseUrl}}/orders",
+            "method": "POST",
+            "queryParams": [],
+            "pathVariables": [],
+            "body": {
+              "type": "text",
+              "content": ""
+            },
+            "$kind": "http-request",
+            "examples": [],
+            "scripts": []
+          }
+        ]
+      },
+      {
+        "name": "newres",
+        "description": "",
+        "$kind": "collection",
+        "scripts": [],
+        "items": [
+          {
+            "name": "/newres",
+            "url": "{{baseUrl}}/newres",
+            "method": "GET",
+            "queryParams": [],
+            "pathVariables": [],
+            "body": {
+              "type": "text",
+              "content": ""
+            },
+            "$kind": "http-request",
+            "examples": [],
+            "scripts": []
+          }
+        ]
+      }
+    ]
+  },
+  "expected": {
+    "name": "Orders API",
+    "description": "",
+    "$kind": "collection",
+    "variables": [
+      {
+        "key": "baseUrl",
+        "value": "https://api.example.com",
+        "secret": false
+      }
+    ],
+    "scripts": [],
+    "items": [
+      {
+        "name": "orders",
+        "description": "",
+        "$kind": "collection",
+        "scripts": [],
+        "items": [
+          {
+            "name": "/orders",
+            "url": "{{baseUrl}}/orders",
+            "method": "POST",
+            "queryParams": [],
+            "pathVariables": [],
+            "body": {
+              "type": "text",
+              "content": ""
+            },
+            "$kind": "http-request",
+            "examples": [],
+            "scripts": []
+          }
+        ]
+      },
+      {
+        "name": "newres",
+        "description": "",
+        "$kind": "collection",
+        "scripts": [],
+        "items": [
+          {
+            "name": "/newres",
+            "url": "{{baseUrl}}/newres",
+            "method": "GET",
+            "queryParams": [],
+            "pathVariables": [],
+            "body": {
+              "type": "text",
+              "content": ""
+            },
+            "$kind": "http-request",
+            "examples": [],
+            "scripts": []
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,800 @@
+{
+  "name": "should handle 4xx and 5xx and default response codes",
+  "specificationType": "OPENAPI:3.2",
+  "source": {
+    "fixture": "OpenAPI32/handle4xxand5xxAndDefaultResponseCode",
+    "serviceCommit": "0891be98"
+  },
+  "transforms": [
+    "default-response-coerced-to-200"
+  ],
+  "syncOptions": {},
+  "syncAllCollectionVariables": false,
+  "stored": {
+    "id": "000000000000000000000001",
+    "name": "Sample API",
+    "description": "Buy or rent spacecrafts\n\nContact Support:\n Name: Jon",
+    "$kind": "collection",
+    "variables": [
+      {
+        "key": "baseUrl",
+        "value": "example.com",
+        "secret": false
+      }
+    ],
+    "auth": [
+      {
+        "id": "auth-000000000000000000000001-0",
+        "name": "apikey auth",
+        "credentials": [
+          {
+            "key": "key",
+            "value": "X-Api-Key"
+          },
+          {
+            "key": "value",
+            "value": "{{apiKey}}"
+          },
+          {
+            "key": "in",
+            "value": "header"
+          }
+        ],
+        "type": "apikey"
+      }
+    ],
+    "items": [
+      {
+        "name": "spacecrafts",
+        "$kind": "collection",
+        "items": [
+          {
+            "name": "{spacecraftId}",
+            "$kind": "collection",
+            "items": [
+              {
+                "name": "Read a spacecraft",
+                "url": "{{baseUrl}}/spacecrafts/:spacecraftId",
+                "method": "GET",
+                "headers": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "pathVariables": [
+                  {
+                    "key": "spacecraftId",
+                    "value": "<string>",
+                    "description": "The unique identifier of the spacecraft"
+                  }
+                ],
+                "$kind": "http-request",
+                "examples": [
+                  {
+                    "name": "The spacecraft corresponding to the provided `spacecraftId` another name",
+                    "$kind": "http-example",
+                    "request": {
+                      "url": "{{baseUrl}}/spacecrafts/:spacecraftId",
+                      "method": "GET",
+                      "headers": [
+                        {
+                          "key": "Accept",
+                          "value": "application/json"
+                        },
+                        {
+                          "key": "X-Api-Key",
+                          "value": "<API Key>",
+                          "description": "Added as a part of security scheme: apikey"
+                        }
+                      ],
+                      "queryParams": [],
+                      "pathVariables": [
+                        {
+                          "key": "spacecraftId",
+                          "value": "<string>",
+                          "description": "The unique identifier of the spacecraft"
+                        }
+                      ],
+                      "body": {
+                        "type": "none"
+                      }
+                    },
+                    "response": {
+                      "statusCode": 200,
+                      "statusText": "OK",
+                      "headers": [
+                        {
+                          "key": "Content-Type",
+                          "value": "application/json"
+                        }
+                      ],
+                      "body": {
+                        "type": "json",
+                        "content": "{\n  \"id\": \"<string>\",\n  \"name\": \"<string>\",\n  \"type\": \"station\",\n  \"description\": \"<string>\"\n}"
+                      }
+                    },
+                    "id": "000000000000000000000005"
+                  },
+                  {
+                    "name": "No spacecraft found for the provided `spacecraftId` - 1",
+                    "$kind": "http-example",
+                    "request": {
+                      "url": "{{baseUrl}}/spacecrafts/:spacecraftId",
+                      "method": "GET",
+                      "headers": [
+                        {
+                          "key": "Accept",
+                          "value": "application/json"
+                        },
+                        {
+                          "key": "X-Api-Key",
+                          "value": "<API Key>",
+                          "description": "Added as a part of security scheme: apikey"
+                        }
+                      ],
+                      "queryParams": [],
+                      "pathVariables": [
+                        {
+                          "key": "spacecraftId",
+                          "value": "<string>",
+                          "description": "The unique identifier of the spacecraft"
+                        }
+                      ],
+                      "body": {
+                        "type": "none"
+                      }
+                    },
+                    "response": {
+                      "statusCode": 400,
+                      "statusText": "Bad Request",
+                      "headers": [
+                        {
+                          "key": "Content-Type",
+                          "value": "application/json"
+                        }
+                      ],
+                      "body": {
+                        "type": "json",
+                        "content": "{\n  \"message\": \"<string>\"\n}"
+                      }
+                    },
+                    "id": "000000000000000000000006"
+                  },
+                  {
+                    "name": "Unexpected error - 2",
+                    "$kind": "http-example",
+                    "request": {
+                      "url": "{{baseUrl}}/spacecrafts/:spacecraftId",
+                      "method": "GET",
+                      "headers": [
+                        {
+                          "key": "Accept",
+                          "value": "application/json"
+                        },
+                        {
+                          "key": "X-Api-Key",
+                          "value": "<API Key>",
+                          "description": "Added as a part of security scheme: apikey"
+                        }
+                      ],
+                      "queryParams": [],
+                      "pathVariables": [
+                        {
+                          "key": "spacecraftId",
+                          "value": "<string>",
+                          "description": "The unique identifier of the spacecraft"
+                        }
+                      ],
+                      "body": {
+                        "type": "none"
+                      }
+                    },
+                    "response": {
+                      "statusCode": 500,
+                      "statusText": "Internal Server Error",
+                      "headers": [
+                        {
+                          "key": "Content-Type",
+                          "value": "application/json"
+                        }
+                      ],
+                      "body": {
+                        "type": "json",
+                        "content": "{\n  \"message\": \"<string>\"\n}"
+                      }
+                    },
+                    "id": "000000000000000000000007"
+                  },
+                  {
+                    "name": "default",
+                    "$kind": "http-example",
+                    "request": {
+                      "url": "{{baseUrl}}/spacecrafts/:spacecraftId",
+                      "method": "GET",
+                      "headers": [
+                        {
+                          "key": "Accept",
+                          "value": "application/json"
+                        },
+                        {
+                          "key": "X-Api-Key",
+                          "value": "<API Key>",
+                          "description": "Added as a part of security scheme: apikey"
+                        }
+                      ],
+                      "queryParams": [],
+                      "pathVariables": [
+                        {
+                          "key": "spacecraftId",
+                          "value": "<string>",
+                          "description": "The unique identifier of the spacecraft"
+                        }
+                      ],
+                      "body": {
+                        "type": "none"
+                      }
+                    },
+                    "response": {
+                      "statusCode": 200,
+                      "statusText": "OK",
+                      "headers": [
+                        {
+                          "key": "Content-Type",
+                          "value": "application/json"
+                        }
+                      ],
+                      "body": {
+                        "type": "json",
+                        "content": "{\n  \"message\": \"<string>\"\n}"
+                      }
+                    },
+                    "id": "000000000000000000000008"
+                  }
+                ],
+                "settings": {},
+                "id": "000000000000000000000004"
+              }
+            ],
+            "id": "000000000000000000000003"
+          }
+        ],
+        "id": "000000000000000000000002"
+      }
+    ]
+  },
+  "latest": {
+    "name": "New Collection",
+    "description": "Buy or rent spacecrafts\n\nContact Support:\n Name: Jon",
+    "$kind": "collection",
+    "variables": [
+      {
+        "key": "baseUrl",
+        "value": "example.com",
+        "secret": false
+      }
+    ],
+    "scripts": [],
+    "auth": {
+      "credentials": [
+        {
+          "key": "key",
+          "value": "X-Api-Key"
+        },
+        {
+          "key": "value",
+          "value": "{{apiKey}}"
+        },
+        {
+          "key": "in",
+          "value": "header"
+        }
+      ],
+      "type": "apikey"
+    },
+    "items": [
+      {
+        "name": "spacecrafts",
+        "description": "",
+        "$kind": "collection",
+        "scripts": [],
+        "items": [
+          {
+            "name": "{spacecraftId}",
+            "description": "",
+            "$kind": "collection",
+            "scripts": [],
+            "items": [
+              {
+                "name": "Read a spacecraft",
+                "description": "",
+                "url": "{{baseUrl}}/spacecrafts/:spacecraftId",
+                "method": "GET",
+                "headers": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "queryParams": [],
+                "pathVariables": [
+                  {
+                    "key": "spacecraftId",
+                    "value": "<string>",
+                    "disabled": false,
+                    "description": "The unique identifier of the spacecraft",
+                    "$type": "{\"type\":\"object\",\"properties\":{\"value\":{\"description\":\"The unique identifier of a spacecraft\",\"type\":\"string\",\"default\":\"<string>\"}},\"required\":[\"value\"]}"
+                  }
+                ],
+                "body": {
+                  "type": "text",
+                  "content": ""
+                },
+                "$kind": "http-request",
+                "examples": [
+                  {
+                    "name": "The spacecraft corresponding to the provided `spacecraftId` another name",
+                    "$kind": "http-example",
+                    "request": {
+                      "url": "{{baseUrl}}/spacecrafts/:spacecraftId",
+                      "method": "GET",
+                      "headers": [
+                        {
+                          "key": "Accept",
+                          "value": "application/json"
+                        },
+                        {
+                          "key": "X-Api-Key",
+                          "value": "<API Key>",
+                          "description": "Added as a part of security scheme: apikey"
+                        }
+                      ],
+                      "queryParams": [],
+                      "pathVariables": [
+                        {
+                          "key": "spacecraftId",
+                          "value": "<string>",
+                          "disabled": false,
+                          "description": "The unique identifier of the spacecraft"
+                        }
+                      ],
+                      "body": {
+                        "type": "text",
+                        "content": ""
+                      }
+                    },
+                    "response": {
+                      "statusCode": 200,
+                      "statusText": "OK",
+                      "headers": [
+                        {
+                          "key": "Content-Type",
+                          "value": "application/json"
+                        }
+                      ],
+                      "body": {
+                        "type": "json",
+                        "content": "{\n  \"id\": \"<string>\",\n  \"name\": \"<string>\",\n  \"type\": \"station\",\n  \"description\": \"<string>\"\n}",
+                        "$type": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"id\": {\n      \"type\": \"string\",\n      \"description\": \"The unique identifier of a spacecraft\"\n    },\n    \"name\": {\n      \"type\": \"string\"\n    },\n    \"type\": {\n      \"type\": \"string\",\n      \"enum\": [\n        \"station\"\n      ]\n    },\n    \"description\": {\n      \"type\": \"string\"\n    }\n  },\n  \"required\": [\n    \"id\",\n    \"name\",\n    \"type\"\n  ]\n}"
+                      }
+                    }
+                  },
+                  {
+                    "name": "No spacecraft found for the provided `spacecraftId`",
+                    "$kind": "http-example",
+                    "request": {
+                      "url": "{{baseUrl}}/spacecrafts/:spacecraftId",
+                      "method": "GET",
+                      "headers": [
+                        {
+                          "key": "Accept",
+                          "value": "application/json"
+                        },
+                        {
+                          "key": "X-Api-Key",
+                          "value": "<API Key>",
+                          "description": "Added as a part of security scheme: apikey"
+                        }
+                      ],
+                      "queryParams": [],
+                      "pathVariables": [
+                        {
+                          "key": "spacecraftId",
+                          "value": "<string>",
+                          "disabled": false,
+                          "description": "The unique identifier of the spacecraft"
+                        }
+                      ],
+                      "body": {
+                        "type": "text",
+                        "content": ""
+                      }
+                    },
+                    "response": {
+                      "statusCode": 400,
+                      "statusText": "Bad Request",
+                      "headers": [
+                        {
+                          "key": "Content-Type",
+                          "value": "application/json"
+                        }
+                      ],
+                      "body": {
+                        "type": "json",
+                        "content": "{\n  \"message\": \"<string>\"\n}",
+                        "$type": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"message\": {\n      \"type\": \"string\",\n      \"description\": \"A human readable error message\"\n    }\n  },\n  \"required\": [\n    \"message\"\n  ]\n}"
+                      }
+                    }
+                  },
+                  {
+                    "name": "Unexpected error",
+                    "$kind": "http-example",
+                    "request": {
+                      "url": "{{baseUrl}}/spacecrafts/:spacecraftId",
+                      "method": "GET",
+                      "headers": [
+                        {
+                          "key": "Accept",
+                          "value": "application/json"
+                        },
+                        {
+                          "key": "X-Api-Key",
+                          "value": "<API Key>",
+                          "description": "Added as a part of security scheme: apikey"
+                        }
+                      ],
+                      "queryParams": [],
+                      "pathVariables": [
+                        {
+                          "key": "spacecraftId",
+                          "value": "<string>",
+                          "disabled": false,
+                          "description": "The unique identifier of the spacecraft"
+                        }
+                      ],
+                      "body": {
+                        "type": "text",
+                        "content": ""
+                      }
+                    },
+                    "response": {
+                      "statusCode": 500,
+                      "statusText": "Internal Server Error",
+                      "headers": [
+                        {
+                          "key": "Content-Type",
+                          "value": "application/json"
+                        }
+                      ],
+                      "body": {
+                        "type": "json",
+                        "content": "{\n  \"message\": \"<string>\"\n}",
+                        "$type": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"message\": {\n      \"type\": \"string\",\n      \"description\": \"A human readable error message\"\n    }\n  },\n  \"required\": [\n    \"message\"\n  ]\n}"
+                      }
+                    }
+                  },
+                  {
+                    "name": "default - updated",
+                    "$kind": "http-example",
+                    "request": {
+                      "url": "{{baseUrl}}/spacecrafts/:spacecraftId",
+                      "method": "GET",
+                      "headers": [
+                        {
+                          "key": "Accept",
+                          "value": "application/json"
+                        },
+                        {
+                          "key": "X-Api-Key",
+                          "value": "<API Key>",
+                          "description": "Added as a part of security scheme: apikey"
+                        }
+                      ],
+                      "queryParams": [],
+                      "pathVariables": [
+                        {
+                          "key": "spacecraftId",
+                          "value": "<string>",
+                          "disabled": false,
+                          "description": "The unique identifier of the spacecraft"
+                        }
+                      ],
+                      "body": {
+                        "type": "text",
+                        "content": ""
+                      }
+                    },
+                    "response": {
+                      "statusCode": 200,
+                      "statusText": "OK",
+                      "headers": [
+                        {
+                          "key": "Content-Type",
+                          "value": "application/json"
+                        }
+                      ],
+                      "body": {
+                        "type": "json",
+                        "content": "{\n  \"message\": \"<string>\"\n}",
+                        "$type": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"message\": {\n      \"type\": \"string\",\n      \"description\": \"A human readable error message\"\n    }\n  },\n  \"required\": [\n    \"message\"\n  ]\n}"
+                      }
+                    }
+                  }
+                ],
+                "settings": {},
+                "scripts": []
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "expected": {
+    "name": "Sample API",
+    "description": "Buy or rent spacecrafts\n\nContact Support:\n Name: Jon",
+    "$kind": "collection",
+    "variables": [
+      {
+        "key": "baseUrl",
+        "value": "example.com",
+        "secret": false
+      }
+    ],
+    "scripts": [],
+    "auth": {
+      "credentials": [
+        {
+          "key": "key",
+          "value": "X-Api-Key"
+        },
+        {
+          "key": "value",
+          "value": "{{apiKey}}"
+        },
+        {
+          "key": "in",
+          "value": "header"
+        }
+      ],
+      "type": "apikey"
+    },
+    "items": [
+      {
+        "name": "spacecrafts",
+        "description": "",
+        "$kind": "collection",
+        "scripts": [],
+        "items": [
+          {
+            "name": "{spacecraftId}",
+            "description": "",
+            "$kind": "collection",
+            "scripts": [],
+            "items": [
+              {
+                "name": "Read a spacecraft",
+                "description": "",
+                "url": "{{baseUrl}}/spacecrafts/:spacecraftId",
+                "method": "GET",
+                "headers": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "queryParams": [],
+                "pathVariables": [
+                  {
+                    "key": "spacecraftId",
+                    "value": "<string>",
+                    "disabled": false,
+                    "description": "The unique identifier of the spacecraft",
+                    "$type": "{\"type\":\"object\",\"properties\":{\"value\":{\"description\":\"The unique identifier of a spacecraft\",\"type\":\"string\",\"default\":\"<string>\"}},\"required\":[\"value\"]}"
+                  }
+                ],
+                "body": {
+                  "type": "text",
+                  "content": ""
+                },
+                "$kind": "http-request",
+                "examples": [
+                  {
+                    "name": "The spacecraft corresponding to the provided `spacecraftId` another name",
+                    "$kind": "http-example",
+                    "request": {
+                      "url": "{{baseUrl}}/spacecrafts/:spacecraftId",
+                      "method": "GET",
+                      "headers": [
+                        {
+                          "key": "Accept",
+                          "value": "application/json"
+                        },
+                        {
+                          "key": "X-Api-Key",
+                          "value": "<API Key>",
+                          "description": "Added as a part of security scheme: apikey"
+                        }
+                      ],
+                      "queryParams": [],
+                      "pathVariables": [
+                        {
+                          "key": "spacecraftId",
+                          "value": "<string>",
+                          "disabled": false,
+                          "description": "The unique identifier of the spacecraft"
+                        }
+                      ],
+                      "body": {
+                        "type": "text",
+                        "content": ""
+                      }
+                    },
+                    "response": {
+                      "statusCode": 200,
+                      "statusText": "OK",
+                      "headers": [
+                        {
+                          "key": "Content-Type",
+                          "value": "application/json"
+                        }
+                      ],
+                      "body": {
+                        "type": "json",
+                        "content": "{\n  \"id\": \"<string>\",\n  \"name\": \"<string>\",\n  \"type\": \"station\",\n  \"description\": \"<string>\"\n}",
+                        "$type": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"id\": {\n      \"type\": \"string\",\n      \"description\": \"The unique identifier of a spacecraft\"\n    },\n    \"name\": {\n      \"type\": \"string\"\n    },\n    \"type\": {\n      \"type\": \"string\",\n      \"enum\": [\n        \"station\"\n      ]\n    },\n    \"description\": {\n      \"type\": \"string\"\n    }\n  },\n  \"required\": [\n    \"id\",\n    \"name\",\n    \"type\"\n  ]\n}"
+                      }
+                    }
+                  },
+                  {
+                    "name": "No spacecraft found for the provided `spacecraftId`",
+                    "$kind": "http-example",
+                    "request": {
+                      "url": "{{baseUrl}}/spacecrafts/:spacecraftId",
+                      "method": "GET",
+                      "headers": [
+                        {
+                          "key": "Accept",
+                          "value": "application/json"
+                        },
+                        {
+                          "key": "X-Api-Key",
+                          "value": "<API Key>",
+                          "description": "Added as a part of security scheme: apikey"
+                        }
+                      ],
+                      "queryParams": [],
+                      "pathVariables": [
+                        {
+                          "key": "spacecraftId",
+                          "value": "<string>",
+                          "disabled": false,
+                          "description": "The unique identifier of the spacecraft"
+                        }
+                      ],
+                      "body": {
+                        "type": "text",
+                        "content": ""
+                      }
+                    },
+                    "response": {
+                      "statusCode": 400,
+                      "statusText": "Bad Request",
+                      "headers": [
+                        {
+                          "key": "Content-Type",
+                          "value": "application/json"
+                        }
+                      ],
+                      "body": {
+                        "type": "json",
+                        "content": "{\n  \"message\": \"<string>\"\n}",
+                        "$type": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"message\": {\n      \"type\": \"string\",\n      \"description\": \"A human readable error message\"\n    }\n  },\n  \"required\": [\n    \"message\"\n  ]\n}"
+                      }
+                    }
+                  },
+                  {
+                    "name": "Unexpected error",
+                    "$kind": "http-example",
+                    "request": {
+                      "url": "{{baseUrl}}/spacecrafts/:spacecraftId",
+                      "method": "GET",
+                      "headers": [
+                        {
+                          "key": "Accept",
+                          "value": "application/json"
+                        },
+                        {
+                          "key": "X-Api-Key",
+                          "value": "<API Key>",
+                          "description": "Added as a part of security scheme: apikey"
+                        }
+                      ],
+                      "queryParams": [],
+                      "pathVariables": [
+                        {
+                          "key": "spacecraftId",
+                          "value": "<string>",
+                          "disabled": false,
+                          "description": "The unique identifier of the spacecraft"
+                        }
+                      ],
+                      "body": {
+                        "type": "text",
+                        "content": ""
+                      }
+                    },
+                    "response": {
+                      "statusCode": 500,
+                      "statusText": "Internal Server Error",
+                      "headers": [
+                        {
+                          "key": "Content-Type",
+                          "value": "application/json"
+                        }
+                      ],
+                      "body": {
+                        "type": "json",
+                        "content": "{\n  \"message\": \"<string>\"\n}",
+                        "$type": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"message\": {\n      \"type\": \"string\",\n      \"description\": \"A human readable error message\"\n    }\n  },\n  \"required\": [\n    \"message\"\n  ]\n}"
+                      }
+                    }
+                  },
+                  {
+                    "name": "default - updated",
+                    "$kind": "http-example",
+                    "request": {
+                      "url": "{{baseUrl}}/spacecrafts/:spacecraftId",
+                      "method": "GET",
+                      "headers": [
+                        {
+                          "key": "Accept",
+                          "value": "application/json"
+                        },
+                        {
+                          "key": "X-Api-Key",
+                          "value": "<API Key>",
+                          "description": "Added as a part of security scheme: apikey"
+                        }
+                      ],
+                      "queryParams": [],
+                      "pathVariables": [
+                        {
+                          "key": "spacecraftId",
+                          "value": "<string>",
+                          "disabled": false,
+                          "description": "The unique identifier of the spacecraft"
+                        }
+                      ],
+                      "body": {
+                        "type": "text",
+                        "content": ""
+                      }
+                    },
+                    "response": {
+                      "statusCode": 200,
+                      "statusText": "OK",
+                      "headers": [
+                        {
+                          "key": "Content-Type",
+                          "value": "application/json"
+                        }
+                      ],
+                      "body": {
+                        "type": "json",
+                        "content": "{\n  \"message\": \"<string>\"\n}",
+                        "$type": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"message\": {\n      \"type\": \"string\",\n      \"description\": \"A human readable error message\"\n    }\n  },\n  \"required\": [\n    \"message\"\n  ]\n}"
+                      }
+                    }
+                  }
+                ],
+                "settings": {},
+                "scripts": []
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

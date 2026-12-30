@@ -1,0 +1,243 @@
+{
+  "name": "should handle updating referenced component and propagate changes",
+  "specificationType": "OPENAPI:3.2",
+  "source": {
+    "fixture": "OpenAPI32/multiFileSpecs/updateReferencedComponent",
+    "serviceCommit": "0891be98"
+  },
+  "transforms": [],
+  "syncOptions": {},
+  "syncAllCollectionVariables": false,
+  "stored": {
+    "id": "000000000000000000000001",
+    "name": "New Collection",
+    "description": "Testing updating referenced components",
+    "$kind": "collection",
+    "variables": [
+      {
+        "key": "baseUrl",
+        "value": "/",
+        "secret": false
+      }
+    ],
+    "items": [
+      {
+        "name": "pets",
+        "$kind": "collection",
+        "items": [
+          {
+            "name": "List all pets",
+            "url": "{{baseUrl}}/pets",
+            "method": "GET",
+            "headers": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "$kind": "http-request",
+            "examples": [
+              {
+                "name": "A paged array of pets",
+                "$kind": "http-example",
+                "request": {
+                  "url": "{{baseUrl}}/pets",
+                  "method": "GET",
+                  "headers": [
+                    {
+                      "key": "Accept",
+                      "value": "application/json"
+                    }
+                  ],
+                  "queryParams": [],
+                  "pathVariables": [],
+                  "body": {
+                    "type": "none"
+                  }
+                },
+                "response": {
+                  "statusCode": 200,
+                  "statusText": "OK",
+                  "headers": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": {
+                    "type": "json",
+                    "content": "{\n  \"id\": \"<long>\",\n  \"name\": \"<string>\"\n}"
+                  }
+                },
+                "id": "000000000000000000000004"
+              }
+            ],
+            "id": "000000000000000000000003"
+          }
+        ],
+        "id": "000000000000000000000002"
+      }
+    ]
+  },
+  "latest": {
+    "name": "New Collection",
+    "description": "Testing updating referenced components",
+    "$kind": "collection",
+    "variables": [
+      {
+        "key": "baseUrl",
+        "value": "/",
+        "secret": false
+      }
+    ],
+    "scripts": [],
+    "items": [
+      {
+        "name": "pets",
+        "description": "",
+        "$kind": "collection",
+        "scripts": [],
+        "items": [
+          {
+            "name": "List all pets",
+            "description": "",
+            "url": "{{baseUrl}}/pets",
+            "method": "GET",
+            "headers": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "queryParams": [],
+            "pathVariables": [],
+            "body": {
+              "type": "text",
+              "content": ""
+            },
+            "$kind": "http-request",
+            "examples": [
+              {
+                "name": "A paged array of pets",
+                "$kind": "http-example",
+                "request": {
+                  "url": "{{baseUrl}}/pets",
+                  "method": "GET",
+                  "headers": [
+                    {
+                      "key": "Accept",
+                      "value": "application/json"
+                    }
+                  ],
+                  "queryParams": [],
+                  "pathVariables": [],
+                  "body": {
+                    "type": "text",
+                    "content": ""
+                  }
+                },
+                "response": {
+                  "statusCode": 200,
+                  "statusText": "OK",
+                  "headers": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": {
+                    "type": "json",
+                    "content": "{\n  \"id\": \"<long>\",\n  \"name\": \"<string>\",\n  \"status\": \"available\",\n  \"category\": {\n    \"id\": \"<long>\",\n    \"name\": \"<string>\"\n  }\n}",
+                    "$type": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"id\": {\n      \"type\": \"integer\",\n      \"format\": \"int64\"\n    },\n    \"name\": {\n      \"type\": \"string\"\n    },\n    \"status\": {\n      \"type\": \"string\",\n      \"enum\": [\n        \"available\"\n      ]\n    },\n    \"category\": {\n      \"type\": \"object\",\n      \"properties\": {\n        \"id\": {\n          \"type\": \"integer\",\n          \"format\": \"int64\"\n        },\n        \"name\": {\n          \"type\": \"string\"\n        }\n      }\n    }\n  },\n  \"required\": [\n    \"id\",\n    \"name\"\n  ]\n}"
+                  }
+                }
+              }
+            ],
+            "settings": {},
+            "scripts": []
+          }
+        ]
+      }
+    ]
+  },
+  "expected": {
+    "name": "New Collection",
+    "description": "Testing updating referenced components",
+    "$kind": "collection",
+    "variables": [
+      {
+        "key": "baseUrl",
+        "value": "/",
+        "secret": false
+      }
+    ],
+    "scripts": [],
+    "items": [
+      {
+        "name": "pets",
+        "description": "",
+        "$kind": "collection",
+        "scripts": [],
+        "items": [
+          {
+            "name": "List all pets",
+            "description": "",
+            "url": "{{baseUrl}}/pets",
+            "method": "GET",
+            "headers": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "queryParams": [],
+            "pathVariables": [],
+            "body": {
+              "type": "text",
+              "content": ""
+            },
+            "$kind": "http-request",
+            "examples": [
+              {
+                "name": "A paged array of pets",
+                "$kind": "http-example",
+                "request": {
+                  "url": "{{baseUrl}}/pets",
+                  "method": "GET",
+                  "headers": [
+                    {
+                      "key": "Accept",
+                      "value": "application/json"
+                    }
+                  ],
+                  "queryParams": [],
+                  "pathVariables": [],
+                  "body": {
+                    "type": "text",
+                    "content": ""
+                  }
+                },
+                "response": {
+                  "statusCode": 200,
+                  "statusText": "OK",
+                  "headers": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": {
+                    "type": "json",
+                    "content": "{\n  \"id\": \"<long>\",\n  \"name\": \"<string>\",\n  \"status\": \"available\",\n  \"category\": {\n    \"id\": \"<long>\",\n    \"name\": \"<string>\"\n  }\n}",
+                    "$type": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"id\": {\n      \"type\": \"integer\",\n      \"format\": \"int64\"\n    },\n    \"name\": {\n      \"type\": \"string\"\n    },\n    \"status\": {\n      \"type\": \"string\",\n      \"enum\": [\n        \"available\"\n      ]\n    },\n    \"category\": {\n      \"type\": \"object\",\n      \"properties\": {\n        \"id\": {\n          \"type\": \"integer\",\n          \"format\": \"int64\"\n        },\n        \"name\": {\n          \"type\": \"string\"\n        }\n      }\n    }\n  },\n  \"required\": [\n    \"id\",\n    \"name\"\n  ]\n}"
+                  }
+                }
+              }
+            ],
+            "scripts": []
+          }
+        ]
+      }
+    ]
+  }
+}

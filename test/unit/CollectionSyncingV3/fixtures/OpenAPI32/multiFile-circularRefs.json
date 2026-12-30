@@ -1,0 +1,286 @@
+{
+  "name": "should handle circular references between schema files",
+  "specificationType": "OPENAPI:3.2",
+  "source": {
+    "fixture": "OpenAPI32/multiFileSpecs/circularRefs",
+    "serviceCommit": "0891be98"
+  },
+  "transforms": [],
+  "syncOptions": {},
+  "syncAllCollectionVariables": false,
+  "stored": {
+    "id": "000000000000000000000001",
+    "name": "New Collection",
+    "description": "Testing circular references between schema files",
+    "$kind": "collection",
+    "variables": [
+      {
+        "key": "baseUrl",
+        "value": "/",
+        "secret": false
+      }
+    ],
+    "items": [
+      {
+        "name": "person",
+        "$kind": "collection",
+        "items": [
+          {
+            "name": "Get person",
+            "url": "{{baseUrl}}/person/:personId",
+            "method": "GET",
+            "headers": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "pathVariables": [
+              {
+                "key": "personId",
+                "value": "<long>",
+                "description": "The id of the person to retrieve"
+              }
+            ],
+            "$kind": "http-request",
+            "examples": [
+              {
+                "name": "Person response",
+                "$kind": "http-example",
+                "request": {
+                  "url": "{{baseUrl}}/person/:personId",
+                  "method": "GET",
+                  "headers": [
+                    {
+                      "key": "Accept",
+                      "value": "application/json"
+                    }
+                  ],
+                  "queryParams": [],
+                  "pathVariables": [
+                    {
+                      "key": "personId",
+                      "value": "<long>",
+                      "description": "The id of the person to retrieve"
+                    }
+                  ],
+                  "body": {
+                    "type": "none"
+                  }
+                },
+                "response": {
+                  "statusCode": 200,
+                  "statusText": "OK",
+                  "headers": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": {
+                    "type": "json",
+                    "content": "null"
+                  }
+                },
+                "id": "000000000000000000000004"
+              }
+            ],
+            "id": "000000000000000000000003"
+          }
+        ],
+        "id": "000000000000000000000002"
+      }
+    ]
+  },
+  "latest": {
+    "name": "New Collection",
+    "description": "Testing circular references between schema files",
+    "$kind": "collection",
+    "variables": [
+      {
+        "key": "baseUrl",
+        "value": "/",
+        "secret": false
+      }
+    ],
+    "scripts": [],
+    "items": [
+      {
+        "name": "person",
+        "description": "",
+        "$kind": "collection",
+        "scripts": [],
+        "items": [
+          {
+            "name": "Get person",
+            "description": "",
+            "url": "{{baseUrl}}/person/:personId",
+            "method": "GET",
+            "headers": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "queryParams": [],
+            "pathVariables": [
+              {
+                "key": "personId",
+                "value": "<long>",
+                "disabled": false,
+                "description": "The id of the person to retrieve",
+                "$type": "{\"type\":\"object\",\"properties\":{\"value\":{\"type\":\"integer\",\"format\":\"int64\",\"default\":\"<long>\"}},\"required\":[\"value\"]}"
+              }
+            ],
+            "body": {
+              "type": "text",
+              "content": ""
+            },
+            "$kind": "http-request",
+            "examples": [
+              {
+                "name": "Person response",
+                "$kind": "http-example",
+                "request": {
+                  "url": "{{baseUrl}}/person/:personId",
+                  "method": "GET",
+                  "headers": [
+                    {
+                      "key": "Accept",
+                      "value": "application/json"
+                    }
+                  ],
+                  "queryParams": [],
+                  "pathVariables": [
+                    {
+                      "key": "personId",
+                      "value": "<long>",
+                      "disabled": false,
+                      "description": "The id of the person to retrieve"
+                    }
+                  ],
+                  "body": {
+                    "type": "text",
+                    "content": ""
+                  }
+                },
+                "response": {
+                  "statusCode": 200,
+                  "statusText": "OK",
+                  "headers": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": {
+                    "type": "json",
+                    "content": "null",
+                    "$type": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"id\": {\n      \"type\": \"integer\",\n      \"format\": \"int64\"\n    },\n    \"name\": {\n      \"type\": \"string\"\n    },\n    \"friends\": {\n      \"type\": \"array\",\n      \"items\": {}\n    }\n  },\n  \"required\": [\n    \"id\",\n    \"name\"\n  ]\n}"
+                  }
+                }
+              }
+            ],
+            "settings": {},
+            "scripts": []
+          }
+        ]
+      }
+    ]
+  },
+  "expected": {
+    "name": "New Collection",
+    "description": "Testing circular references between schema files",
+    "$kind": "collection",
+    "variables": [
+      {
+        "key": "baseUrl",
+        "value": "/",
+        "secret": false
+      }
+    ],
+    "scripts": [],
+    "items": [
+      {
+        "name": "person",
+        "description": "",
+        "$kind": "collection",
+        "scripts": [],
+        "items": [
+          {
+            "name": "Get person",
+            "description": "",
+            "url": "{{baseUrl}}/person/:personId",
+            "method": "GET",
+            "headers": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "queryParams": [],
+            "pathVariables": [
+              {
+                "key": "personId",
+                "value": "<long>",
+                "disabled": false,
+                "description": "The id of the person to retrieve",
+                "$type": "{\"type\":\"object\",\"properties\":{\"value\":{\"type\":\"integer\",\"format\":\"int64\",\"default\":\"<long>\"}},\"required\":[\"value\"]}"
+              }
+            ],
+            "body": {
+              "type": "text",
+              "content": ""
+            },
+            "$kind": "http-request",
+            "examples": [
+              {
+                "name": "Person response",
+                "$kind": "http-example",
+                "request": {
+                  "url": "{{baseUrl}}/person/:personId",
+                  "method": "GET",
+                  "headers": [
+                    {
+                      "key": "Accept",
+                      "value": "application/json"
+                    }
+                  ],
+                  "queryParams": [],
+                  "pathVariables": [
+                    {
+                      "key": "personId",
+                      "value": "<long>",
+                      "disabled": false,
+                      "description": "The id of the person to retrieve"
+                    }
+                  ],
+                  "body": {
+                    "type": "text",
+                    "content": ""
+                  }
+                },
+                "response": {
+                  "statusCode": 200,
+                  "statusText": "OK",
+                  "headers": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": {
+                    "type": "json",
+                    "content": "null",
+                    "$type": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"id\": {\n      \"type\": \"integer\",\n      \"format\": \"int64\"\n    },\n    \"name\": {\n      \"type\": \"string\"\n    },\n    \"friends\": {\n      \"type\": \"array\",\n      \"items\": {}\n    }\n  },\n  \"required\": [\n    \"id\",\n    \"name\"\n  ]\n}"
+                  }
+                }
+              }
+            ],
+            "scripts": []
+          }
+        ]
+      }
+    ]
+  }
+}

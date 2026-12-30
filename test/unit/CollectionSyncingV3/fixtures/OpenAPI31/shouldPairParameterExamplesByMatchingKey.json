@@ -1,0 +1,478 @@
+{
+  "name": "should pair response examples with matching query parameter examples and sync an added example",
+  "specificationType": "OPENAPI:3.1",
+  "source": {
+    "fixture": "OpenAPI31/shouldPairParameterExamplesByMatchingKey",
+    "serviceCommit": "0891be98"
+  },
+  "transforms": [],
+  "syncOptions": {
+    "syncExamples": true
+  },
+  "syncAllCollectionVariables": false,
+  "stored": {
+    "id": "000000000000000000000001",
+    "name": "New Collection",
+    "description": "",
+    "$kind": "collection",
+    "variables": [
+      {
+        "key": "baseUrl",
+        "value": "https://api.example.com",
+        "secret": false
+      }
+    ],
+    "items": [
+      {
+        "name": "users",
+        "$kind": "collection",
+        "items": [
+          {
+            "name": "List users by role",
+            "url": "{{baseUrl}}/users?role=admin",
+            "method": "GET",
+            "headers": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "queryParams": [
+              {
+                "key": "role",
+                "value": "admin"
+              }
+            ],
+            "$kind": "http-request",
+            "examples": [
+              {
+                "name": "User list",
+                "$kind": "http-example",
+                "request": {
+                  "url": "{{baseUrl}}/users?role=admin",
+                  "method": "GET",
+                  "headers": [
+                    {
+                      "key": "Accept",
+                      "value": "application/json"
+                    }
+                  ],
+                  "queryParams": [
+                    {
+                      "key": "role",
+                      "value": "admin"
+                    }
+                  ],
+                  "pathVariables": [],
+                  "body": {
+                    "type": "none"
+                  }
+                },
+                "response": {
+                  "statusCode": 200,
+                  "statusText": "OK",
+                  "headers": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": {
+                    "type": "json",
+                    "content": "{\n  \"role\": \"admin\",\n  \"users\": [\n    \"alice\",\n    \"bob\"\n  ]\n}"
+                  }
+                },
+                "id": "000000000000000000000004"
+              },
+              {
+                "name": "User list",
+                "$kind": "http-example",
+                "request": {
+                  "url": "{{baseUrl}}/users?role=user",
+                  "method": "GET",
+                  "headers": [
+                    {
+                      "key": "Accept",
+                      "value": "application/json"
+                    }
+                  ],
+                  "queryParams": [
+                    {
+                      "key": "role",
+                      "value": "user"
+                    }
+                  ],
+                  "pathVariables": [],
+                  "body": {
+                    "type": "none"
+                  }
+                },
+                "response": {
+                  "statusCode": 200,
+                  "statusText": "OK",
+                  "headers": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": {
+                    "type": "json",
+                    "content": "{\n  \"role\": \"user\",\n  \"users\": [\n    \"carol\"\n  ]\n}"
+                  }
+                },
+                "id": "000000000000000000000005"
+              }
+            ],
+            "id": "000000000000000000000003"
+          }
+        ],
+        "id": "000000000000000000000002"
+      }
+    ]
+  },
+  "latest": {
+    "name": "New Collection",
+    "description": "",
+    "$kind": "collection",
+    "variables": [
+      {
+        "key": "baseUrl",
+        "value": "https://api.example.com",
+        "secret": false
+      }
+    ],
+    "scripts": [],
+    "items": [
+      {
+        "name": "users",
+        "description": "",
+        "$kind": "collection",
+        "scripts": [],
+        "items": [
+          {
+            "name": "List users by role",
+            "description": "",
+            "url": "{{baseUrl}}/users?role=admin",
+            "method": "GET",
+            "headers": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "queryParams": [
+              {
+                "key": "role",
+                "value": "admin",
+                "disabled": false,
+                "$type": "{\"type\":\"object\",\"properties\":{\"value\":{\"type\":\"string\"}},\"required\":[\"value\"]}"
+              }
+            ],
+            "pathVariables": [],
+            "body": {
+              "type": "text",
+              "content": ""
+            },
+            "$kind": "http-request",
+            "examples": [
+              {
+                "name": "User list",
+                "$kind": "http-example",
+                "request": {
+                  "url": "{{baseUrl}}/users?role=admin",
+                  "method": "GET",
+                  "headers": [
+                    {
+                      "key": "Accept",
+                      "value": "application/json"
+                    }
+                  ],
+                  "queryParams": [
+                    {
+                      "key": "role",
+                      "value": "admin",
+                      "disabled": false
+                    }
+                  ],
+                  "pathVariables": [],
+                  "body": {
+                    "type": "text",
+                    "content": ""
+                  }
+                },
+                "response": {
+                  "statusCode": 200,
+                  "statusText": "OK",
+                  "headers": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": {
+                    "type": "json",
+                    "content": "{\n  \"role\": \"admin\",\n  \"users\": [\n    \"alice\",\n    \"bob\"\n  ]\n}"
+                  }
+                }
+              },
+              {
+                "name": "User list",
+                "$kind": "http-example",
+                "request": {
+                  "url": "{{baseUrl}}/users?role=user",
+                  "method": "GET",
+                  "headers": [
+                    {
+                      "key": "Accept",
+                      "value": "application/json"
+                    }
+                  ],
+                  "queryParams": [
+                    {
+                      "key": "role",
+                      "value": "user",
+                      "disabled": false
+                    }
+                  ],
+                  "pathVariables": [],
+                  "body": {
+                    "type": "text",
+                    "content": ""
+                  }
+                },
+                "response": {
+                  "statusCode": 200,
+                  "statusText": "OK",
+                  "headers": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": {
+                    "type": "json",
+                    "content": "{\n  \"role\": \"user\",\n  \"users\": [\n    \"carol\"\n  ]\n}"
+                  }
+                }
+              },
+              {
+                "name": "User list",
+                "$kind": "http-example",
+                "request": {
+                  "url": "{{baseUrl}}/users?role=guest",
+                  "method": "GET",
+                  "headers": [
+                    {
+                      "key": "Accept",
+                      "value": "application/json"
+                    }
+                  ],
+                  "queryParams": [
+                    {
+                      "key": "role",
+                      "value": "guest",
+                      "disabled": false
+                    }
+                  ],
+                  "pathVariables": [],
+                  "body": {
+                    "type": "text",
+                    "content": ""
+                  }
+                },
+                "response": {
+                  "statusCode": 200,
+                  "statusText": "OK",
+                  "headers": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": {
+                    "type": "json",
+                    "content": "{\n  \"role\": \"guest\",\n  \"users\": [\n    \"dave\"\n  ]\n}"
+                  }
+                }
+              }
+            ],
+            "settings": {},
+            "scripts": []
+          }
+        ]
+      }
+    ]
+  },
+  "expected": {
+    "name": "New Collection",
+    "description": "",
+    "$kind": "collection",
+    "variables": [
+      {
+        "key": "baseUrl",
+        "value": "https://api.example.com",
+        "secret": false
+      }
+    ],
+    "scripts": [],
+    "items": [
+      {
+        "name": "users",
+        "description": "",
+        "$kind": "collection",
+        "scripts": [],
+        "items": [
+          {
+            "name": "List users by role",
+            "description": "",
+            "url": "{{baseUrl}}/users?role=admin",
+            "method": "GET",
+            "headers": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "queryParams": [
+              {
+                "key": "role",
+                "value": "admin",
+                "disabled": false,
+                "$type": "{\"type\":\"object\",\"properties\":{\"value\":{\"type\":\"string\"}},\"required\":[\"value\"]}"
+              }
+            ],
+            "pathVariables": [],
+            "body": {
+              "type": "text",
+              "content": ""
+            },
+            "$kind": "http-request",
+            "examples": [
+              {
+                "name": "User list",
+                "$kind": "http-example",
+                "request": {
+                  "url": "{{baseUrl}}/users?role=admin",
+                  "method": "GET",
+                  "headers": [
+                    {
+                      "key": "Accept",
+                      "value": "application/json"
+                    }
+                  ],
+                  "queryParams": [
+                    {
+                      "key": "role",
+                      "value": "admin",
+                      "disabled": false
+                    }
+                  ],
+                  "pathVariables": [],
+                  "body": {
+                    "type": "text",
+                    "content": ""
+                  }
+                },
+                "response": {
+                  "statusCode": 200,
+                  "statusText": "OK",
+                  "headers": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": {
+                    "type": "json",
+                    "content": "{\n  \"role\": \"admin\",\n  \"users\": [\n    \"alice\",\n    \"bob\"\n  ]\n}"
+                  }
+                }
+              },
+              {
+                "name": "User list",
+                "$kind": "http-example",
+                "request": {
+                  "url": "{{baseUrl}}/users?role=user",
+                  "method": "GET",
+                  "headers": [
+                    {
+                      "key": "Accept",
+                      "value": "application/json"
+                    }
+                  ],
+                  "queryParams": [
+                    {
+                      "key": "role",
+                      "value": "user"
+                    }
+                  ],
+                  "pathVariables": [],
+                  "body": {
+                    "type": "text",
+                    "content": ""
+                  }
+                },
+                "response": {
+                  "statusCode": 200,
+                  "statusText": "OK",
+                  "headers": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": {
+                    "type": "json",
+                    "content": "{\n  \"role\": \"user\",\n  \"users\": [\n    \"carol\"\n  ]\n}"
+                  }
+                }
+              },
+              {
+                "name": "User list",
+                "$kind": "http-example",
+                "request": {
+                  "url": "{{baseUrl}}/users?role=guest",
+                  "method": "GET",
+                  "headers": [
+                    {
+                      "key": "Accept",
+                      "value": "application/json"
+                    }
+                  ],
+                  "queryParams": [
+                    {
+                      "key": "role",
+                      "value": "guest",
+                      "disabled": false
+                    }
+                  ],
+                  "pathVariables": [],
+                  "body": {
+                    "type": "text",
+                    "content": ""
+                  }
+                },
+                "response": {
+                  "statusCode": 200,
+                  "statusText": "OK",
+                  "headers": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": {
+                    "type": "json",
+                    "content": "{\n  \"role\": \"guest\",\n  \"users\": [\n    \"dave\"\n  ]\n}"
+                  }
+                }
+              }
+            ],
+            "scripts": []
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,682 @@
+{
+  "name": "should add new request to collection in correct location - organised using nested tags",
+  "specificationType": "OPENAPI:3.1",
+  "source": {
+    "fixture": "OpenAPI31/createNewRequestWithNestedTags",
+    "serviceCommit": "0891be98"
+  },
+  "transforms": [],
+  "syncOptions": {},
+  "syncAllCollectionVariables": false,
+  "stored": {
+    "id": "000000000000000000000001",
+    "name": "SpaceCraft-nested",
+    "description": "Buy or rent spacecrafts updated to new content\n\nContact Support:\n Name: Jon",
+    "$kind": "collection",
+    "variables": [
+      {
+        "key": "baseUrl",
+        "value": "{{baseUrl}}",
+        "secret": false
+      }
+    ],
+    "items": [
+      {
+        "name": "spacecraft",
+        "$kind": "collection",
+        "items": [
+          {
+            "name": "Read a spacecraft -1",
+            "url": "{{baseUrl}}/spacecraft/:spacecraftId",
+            "method": "GET",
+            "headers": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "pathVariables": [
+              {
+                "key": "spacecraftId",
+                "value": "<string>"
+              }
+            ],
+            "$kind": "http-request",
+            "examples": [
+              {
+                "name": "The spacecraft corresponding to the provided `spacecraftId`",
+                "$kind": "http-example",
+                "request": {
+                  "url": "{{baseUrl}}/spacecraft/:spacecraftId",
+                  "method": "GET",
+                  "headers": [
+                    {
+                      "key": "Accept",
+                      "value": "application/json"
+                    }
+                  ],
+                  "queryParams": [],
+                  "pathVariables": [
+                    {
+                      "key": "spacecraftId",
+                      "value": "<string>"
+                    }
+                  ],
+                  "body": {
+                    "type": "none"
+                  }
+                },
+                "response": {
+                  "statusCode": 200,
+                  "statusText": "OK",
+                  "headers": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": {
+                    "type": "json",
+                    "content": "{\n  \"id\": \"<string>\",\n  \"name\": \"<string>\",\n  \"type\": \"<string>\",\n  \"description\": \"<string>\"\n}"
+                  }
+                },
+                "id": "000000000000000000000004"
+              },
+              {
+                "name": "No spacecraft found for the provided `spacecraftId`",
+                "$kind": "http-example",
+                "request": {
+                  "url": "{{baseUrl}}/spacecraft/:spacecraftId",
+                  "method": "GET",
+                  "headers": [
+                    {
+                      "key": "Accept",
+                      "value": "application/json"
+                    }
+                  ],
+                  "queryParams": [],
+                  "pathVariables": [
+                    {
+                      "key": "spacecraftId",
+                      "value": "<string>"
+                    }
+                  ],
+                  "body": {
+                    "type": "none"
+                  }
+                },
+                "response": {
+                  "statusCode": 404,
+                  "statusText": "Not Found",
+                  "headers": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": {
+                    "type": "json",
+                    "content": "{\n  \"message\": \"<string>\"\n}"
+                  }
+                },
+                "id": "000000000000000000000005"
+              },
+              {
+                "name": "Unexpected error",
+                "$kind": "http-example",
+                "request": {
+                  "url": "{{baseUrl}}/spacecraft/:spacecraftId",
+                  "method": "GET",
+                  "headers": [
+                    {
+                      "key": "Accept",
+                      "value": "application/json"
+                    }
+                  ],
+                  "queryParams": [],
+                  "pathVariables": [
+                    {
+                      "key": "spacecraftId",
+                      "value": "<string>"
+                    }
+                  ],
+                  "body": {
+                    "type": "none"
+                  }
+                },
+                "response": {
+                  "statusCode": 500,
+                  "statusText": "Internal Server Error",
+                  "headers": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": {
+                    "type": "json",
+                    "content": "{\n  \"message\": \"<string>\"\n}"
+                  }
+                },
+                "id": "000000000000000000000006"
+              }
+            ],
+            "settings": {},
+            "id": "000000000000000000000003"
+          }
+        ],
+        "id": "000000000000000000000002"
+      }
+    ]
+  },
+  "latest": {
+    "name": "New Collection",
+    "description": "Buy or rent spacecrafts updated to new content\n\nContact Support:\n Name: Jon",
+    "$kind": "collection",
+    "variables": [
+      {
+        "key": "baseUrl",
+        "value": "{{baseUrl}}",
+        "secret": false
+      }
+    ],
+    "scripts": [],
+    "items": [
+      {
+        "name": "spacecraft",
+        "description": "",
+        "$kind": "collection",
+        "scripts": [],
+        "items": [
+          {
+            "name": "Read a spacecraft -1",
+            "description": "",
+            "url": "{{baseUrl}}/spacecraft/:spacecraftId",
+            "method": "GET",
+            "headers": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "queryParams": [],
+            "pathVariables": [
+              {
+                "key": "spacecraftId",
+                "value": "<string>",
+                "disabled": false,
+                "$type": "{\"type\":\"object\",\"properties\":{\"value\":{\"type\":\"string\",\"default\":\"<string>\"}},\"required\":[\"value\"]}"
+              }
+            ],
+            "body": {
+              "type": "text",
+              "content": ""
+            },
+            "$kind": "http-request",
+            "examples": [
+              {
+                "name": "The spacecraft corresponding to the provided `spacecraftId`",
+                "$kind": "http-example",
+                "request": {
+                  "url": "{{baseUrl}}/spacecraft/:spacecraftId",
+                  "method": "GET",
+                  "headers": [
+                    {
+                      "key": "Accept",
+                      "value": "application/json"
+                    }
+                  ],
+                  "queryParams": [],
+                  "pathVariables": [
+                    {
+                      "key": "spacecraftId",
+                      "value": "<string>",
+                      "disabled": false
+                    }
+                  ],
+                  "body": {
+                    "type": "text",
+                    "content": ""
+                  }
+                },
+                "response": {
+                  "statusCode": 200,
+                  "statusText": "OK",
+                  "headers": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": {
+                    "type": "json",
+                    "content": "{\n  \"id\": \"<string>\",\n  \"name\": \"<string>\",\n  \"type\": \"<string>\",\n  \"description\": \"<string>\"\n}",
+                    "$type": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"id\": {\n      \"type\": \"string\"\n    },\n    \"name\": {\n      \"type\": \"string\"\n    },\n    \"type\": {\n      \"type\": \"string\"\n    },\n    \"description\": {\n      \"type\": \"string\"\n    }\n  }\n}"
+                  }
+                }
+              },
+              {
+                "name": "No spacecraft found for the provided `spacecraftId`",
+                "$kind": "http-example",
+                "request": {
+                  "url": "{{baseUrl}}/spacecraft/:spacecraftId",
+                  "method": "GET",
+                  "headers": [
+                    {
+                      "key": "Accept",
+                      "value": "application/json"
+                    }
+                  ],
+                  "queryParams": [],
+                  "pathVariables": [
+                    {
+                      "key": "spacecraftId",
+                      "value": "<string>",
+                      "disabled": false
+                    }
+                  ],
+                  "body": {
+                    "type": "text",
+                    "content": ""
+                  }
+                },
+                "response": {
+                  "statusCode": 404,
+                  "statusText": "Not Found",
+                  "headers": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": {
+                    "type": "json",
+                    "content": "{\n  \"message\": \"<string>\"\n}",
+                    "$type": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"message\": {\n      \"type\": \"string\"\n    }\n  }\n}"
+                  }
+                }
+              },
+              {
+                "name": "Unexpected error",
+                "$kind": "http-example",
+                "request": {
+                  "url": "{{baseUrl}}/spacecraft/:spacecraftId",
+                  "method": "GET",
+                  "headers": [
+                    {
+                      "key": "Accept",
+                      "value": "application/json"
+                    }
+                  ],
+                  "queryParams": [],
+                  "pathVariables": [
+                    {
+                      "key": "spacecraftId",
+                      "value": "<string>",
+                      "disabled": false
+                    }
+                  ],
+                  "body": {
+                    "type": "text",
+                    "content": ""
+                  }
+                },
+                "response": {
+                  "statusCode": 500,
+                  "statusText": "Internal Server Error",
+                  "headers": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": {
+                    "type": "json",
+                    "content": "{\n  \"message\": \"<string>\"\n}",
+                    "$type": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"message\": {\n      \"type\": \"string\"\n    }\n  }\n}"
+                  }
+                }
+              }
+            ],
+            "settings": {},
+            "scripts": []
+          },
+          {
+            "name": "create",
+            "description": "",
+            "$kind": "collection",
+            "scripts": [],
+            "items": [
+              {
+                "name": "Create a spacecraft",
+                "description": "",
+                "url": "{{baseUrl}}/spacecraft/:spacecraftId",
+                "method": "POST",
+                "headers": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "queryParams": [],
+                "pathVariables": [
+                  {
+                    "key": "spacecraftId",
+                    "value": "<string>",
+                    "disabled": false,
+                    "$type": "{\"type\":\"object\",\"properties\":{\"value\":{\"type\":\"string\",\"default\":\"<string>\"}},\"required\":[\"value\"]}"
+                  }
+                ],
+                "body": {
+                  "type": "text",
+                  "content": ""
+                },
+                "$kind": "http-request",
+                "examples": [
+                  {
+                    "name": "The spacecraft corresponding to the provided `spacecraftId`",
+                    "$kind": "http-example",
+                    "request": {
+                      "url": "{{baseUrl}}/spacecraft/:spacecraftId",
+                      "method": "POST",
+                      "headers": [
+                        {
+                          "key": "Accept",
+                          "value": "application/json"
+                        }
+                      ],
+                      "queryParams": [],
+                      "pathVariables": [
+                        {
+                          "key": "spacecraftId",
+                          "value": "<string>",
+                          "disabled": false
+                        }
+                      ],
+                      "body": {
+                        "type": "text",
+                        "content": ""
+                      }
+                    },
+                    "response": {
+                      "statusCode": 200,
+                      "statusText": "OK",
+                      "headers": [
+                        {
+                          "key": "Content-Type",
+                          "value": "application/json"
+                        }
+                      ],
+                      "body": {
+                        "type": "json",
+                        "content": "{\n  \"id\": \"<string>\",\n  \"name\": \"<string>\",\n  \"type\": \"<string>\",\n  \"description\": \"<string>\"\n}",
+                        "$type": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"id\": {\n      \"type\": \"string\"\n    },\n    \"name\": {\n      \"type\": \"string\"\n    },\n    \"type\": {\n      \"type\": \"string\"\n    },\n    \"description\": {\n      \"type\": \"string\"\n    }\n  }\n}"
+                      }
+                    }
+                  }
+                ],
+                "settings": {},
+                "scripts": []
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "expected": {
+    "name": "SpaceCraft-nested",
+    "description": "Buy or rent spacecrafts updated to new content\n\nContact Support:\n Name: Jon",
+    "$kind": "collection",
+    "variables": [
+      {
+        "key": "baseUrl",
+        "value": "{{baseUrl}}",
+        "secret": false
+      }
+    ],
+    "scripts": [],
+    "items": [
+      {
+        "name": "spacecraft",
+        "description": "",
+        "$kind": "collection",
+        "scripts": [],
+        "items": [
+          {
+            "name": "Read a spacecraft -1",
+            "description": "",
+            "url": "{{baseUrl}}/spacecraft/:spacecraftId",
+            "method": "GET",
+            "headers": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "queryParams": [],
+            "pathVariables": [
+              {
+                "key": "spacecraftId",
+                "value": "<string>",
+                "disabled": false,
+                "$type": "{\"type\":\"object\",\"properties\":{\"value\":{\"type\":\"string\",\"default\":\"<string>\"}},\"required\":[\"value\"]}"
+              }
+            ],
+            "body": {
+              "type": "text",
+              "content": ""
+            },
+            "$kind": "http-request",
+            "examples": [
+              {
+                "name": "The spacecraft corresponding to the provided `spacecraftId`",
+                "$kind": "http-example",
+                "request": {
+                  "url": "{{baseUrl}}/spacecraft/:spacecraftId",
+                  "method": "GET",
+                  "headers": [
+                    {
+                      "key": "Accept",
+                      "value": "application/json"
+                    }
+                  ],
+                  "queryParams": [],
+                  "pathVariables": [
+                    {
+                      "key": "spacecraftId",
+                      "value": "<string>",
+                      "disabled": false
+                    }
+                  ],
+                  "body": {
+                    "type": "text",
+                    "content": ""
+                  }
+                },
+                "response": {
+                  "statusCode": 200,
+                  "statusText": "OK",
+                  "headers": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": {
+                    "type": "json",
+                    "content": "{\n  \"id\": \"<string>\",\n  \"name\": \"<string>\",\n  \"type\": \"<string>\",\n  \"description\": \"<string>\"\n}",
+                    "$type": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"id\": {\n      \"type\": \"string\"\n    },\n    \"name\": {\n      \"type\": \"string\"\n    },\n    \"type\": {\n      \"type\": \"string\"\n    },\n    \"description\": {\n      \"type\": \"string\"\n    }\n  }\n}"
+                  }
+                }
+              },
+              {
+                "name": "No spacecraft found for the provided `spacecraftId`",
+                "$kind": "http-example",
+                "request": {
+                  "url": "{{baseUrl}}/spacecraft/:spacecraftId",
+                  "method": "GET",
+                  "headers": [
+                    {
+                      "key": "Accept",
+                      "value": "application/json"
+                    }
+                  ],
+                  "queryParams": [],
+                  "pathVariables": [
+                    {
+                      "key": "spacecraftId",
+                      "value": "<string>",
+                      "disabled": false
+                    }
+                  ],
+                  "body": {
+                    "type": "text",
+                    "content": ""
+                  }
+                },
+                "response": {
+                  "statusCode": 404,
+                  "statusText": "Not Found",
+                  "headers": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": {
+                    "type": "json",
+                    "content": "{\n  \"message\": \"<string>\"\n}",
+                    "$type": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"message\": {\n      \"type\": \"string\"\n    }\n  }\n}"
+                  }
+                }
+              },
+              {
+                "name": "Unexpected error",
+                "$kind": "http-example",
+                "request": {
+                  "url": "{{baseUrl}}/spacecraft/:spacecraftId",
+                  "method": "GET",
+                  "headers": [
+                    {
+                      "key": "Accept",
+                      "value": "application/json"
+                    }
+                  ],
+                  "queryParams": [],
+                  "pathVariables": [
+                    {
+                      "key": "spacecraftId",
+                      "value": "<string>",
+                      "disabled": false
+                    }
+                  ],
+                  "body": {
+                    "type": "text",
+                    "content": ""
+                  }
+                },
+                "response": {
+                  "statusCode": 500,
+                  "statusText": "Internal Server Error",
+                  "headers": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": {
+                    "type": "json",
+                    "content": "{\n  \"message\": \"<string>\"\n}",
+                    "$type": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"message\": {\n      \"type\": \"string\"\n    }\n  }\n}"
+                  }
+                }
+              }
+            ],
+            "settings": {},
+            "scripts": []
+          },
+          {
+            "name": "create",
+            "description": "",
+            "$kind": "collection",
+            "scripts": [],
+            "items": [
+              {
+                "name": "Create a spacecraft",
+                "description": "",
+                "url": "{{baseUrl}}/spacecraft/:spacecraftId",
+                "method": "POST",
+                "headers": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "queryParams": [],
+                "pathVariables": [
+                  {
+                    "key": "spacecraftId",
+                    "value": "<string>",
+                    "disabled": false,
+                    "$type": "{\"type\":\"object\",\"properties\":{\"value\":{\"type\":\"string\",\"default\":\"<string>\"}},\"required\":[\"value\"]}"
+                  }
+                ],
+                "body": {
+                  "type": "text",
+                  "content": ""
+                },
+                "$kind": "http-request",
+                "examples": [
+                  {
+                    "name": "The spacecraft corresponding to the provided `spacecraftId`",
+                    "$kind": "http-example",
+                    "request": {
+                      "url": "{{baseUrl}}/spacecraft/:spacecraftId",
+                      "method": "POST",
+                      "headers": [
+                        {
+                          "key": "Accept",
+                          "value": "application/json"
+                        }
+                      ],
+                      "queryParams": [],
+                      "pathVariables": [
+                        {
+                          "key": "spacecraftId",
+                          "value": "<string>",
+                          "disabled": false
+                        }
+                      ],
+                      "body": {
+                        "type": "text",
+                        "content": ""
+                      }
+                    },
+                    "response": {
+                      "statusCode": 200,
+                      "statusText": "OK",
+                      "headers": [
+                        {
+                          "key": "Content-Type",
+                          "value": "application/json"
+                        }
+                      ],
+                      "body": {
+                        "type": "json",
+                        "content": "{\n  \"id\": \"<string>\",\n  \"name\": \"<string>\",\n  \"type\": \"<string>\",\n  \"description\": \"<string>\"\n}",
+                        "$type": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"id\": {\n      \"type\": \"string\"\n    },\n    \"name\": {\n      \"type\": \"string\"\n    },\n    \"type\": {\n      \"type\": \"string\"\n    },\n    \"description\": {\n      \"type\": \"string\"\n    }\n  }\n}"
+                      }
+                    }
+                  }
+                ],
+                "settings": {},
+                "scripts": []
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

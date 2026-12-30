@@ -1,0 +1,473 @@
+{
+  "name": "should pair request/response body examples by matching key and sync an added example",
+  "specificationType": "OPENAPI:3.0",
+  "source": {
+    "fixture": "OpenAPI3/shouldPairBodyExamplesByMatchingKey",
+    "serviceCommit": "0891be98"
+  },
+  "transforms": [
+    "v2-only-raw-header-family-dropped"
+  ],
+  "syncOptions": {
+    "syncExamples": true
+  },
+  "syncAllCollectionVariables": false,
+  "stored": {
+    "id": "000000000000000000000001",
+    "name": "New Collection",
+    "description": "None",
+    "$kind": "collection",
+    "variables": [
+      {
+        "key": "baseUrl",
+        "value": "/",
+        "secret": false
+      }
+    ],
+    "items": [
+      {
+        "name": "v1",
+        "$kind": "collection",
+        "items": [
+          {
+            "name": "/v1",
+            "url": "{{baseUrl}}/v1",
+            "method": "POST",
+            "headers": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "type": "json",
+              "content": "{\n  \"includedFields\": [\n    \"user\",\n    \"height\",\n    \"weight\"\n  ]\n}"
+            },
+            "$kind": "http-request",
+            "examples": [
+              {
+                "name": "None",
+                "$kind": "http-example",
+                "request": {
+                  "url": "{{baseUrl}}/v1",
+                  "method": "POST",
+                  "headers": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    },
+                    {
+                      "key": "Accept",
+                      "value": "application/json"
+                    }
+                  ],
+                  "queryParams": [],
+                  "pathVariables": [],
+                  "body": {
+                    "type": "json",
+                    "content": "{\n  \"includedFields\": [\n    \"user\",\n    \"height\",\n    \"weight\"\n  ]\n}"
+                  }
+                },
+                "response": {
+                  "statusCode": 200,
+                  "statusText": "OK",
+                  "headers": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": {
+                    "type": "json",
+                    "content": "{\n  \"user\": 1,\n  \"height\": 168,\n  \"weight\": 44\n}"
+                  }
+                },
+                "id": "000000000000000000000004"
+              },
+              {
+                "name": "None",
+                "$kind": "http-example",
+                "request": {
+                  "url": "{{baseUrl}}/v1",
+                  "method": "POST",
+                  "headers": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    },
+                    {
+                      "key": "Accept",
+                      "value": "application/json"
+                    }
+                  ],
+                  "queryParams": [],
+                  "pathVariables": [],
+                  "body": {
+                    "type": "json",
+                    "content": "{\n  \"includedFields\": [\n    \"user\"\n  ]\n}"
+                  }
+                },
+                "response": {
+                  "statusCode": 200,
+                  "statusText": "OK",
+                  "headers": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": {
+                    "type": "json",
+                    "content": "{\n  \"user\": 1\n}"
+                  }
+                },
+                "id": "000000000000000000000005"
+              }
+            ],
+            "id": "000000000000000000000003"
+          }
+        ],
+        "id": "000000000000000000000002"
+      }
+    ]
+  },
+  "latest": {
+    "name": "New Collection",
+    "description": "None",
+    "$kind": "collection",
+    "variables": [
+      {
+        "key": "baseUrl",
+        "value": "/",
+        "secret": false
+      }
+    ],
+    "scripts": [],
+    "items": [
+      {
+        "name": "v1",
+        "description": "",
+        "$kind": "collection",
+        "scripts": [],
+        "items": [
+          {
+            "name": "/v1",
+            "description": "",
+            "url": "{{baseUrl}}/v1",
+            "method": "POST",
+            "headers": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "queryParams": [],
+            "pathVariables": [],
+            "body": {
+              "type": "json",
+              "content": "{\n  \"includedFields\": [\n    \"user\",\n    \"height\",\n    \"weight\"\n  ]\n}",
+              "$type": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"includedFields\": {\n      \"type\": \"array\"\n    }\n  }\n}"
+            },
+            "$kind": "http-request",
+            "examples": [
+              {
+                "name": "None",
+                "$kind": "http-example",
+                "request": {
+                  "url": "{{baseUrl}}/v1",
+                  "method": "POST",
+                  "headers": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    },
+                    {
+                      "key": "Accept",
+                      "value": "application/json"
+                    }
+                  ],
+                  "queryParams": [],
+                  "pathVariables": [],
+                  "body": {
+                    "type": "json",
+                    "content": "{\n  \"includedFields\": [\n    \"user\",\n    \"height\",\n    \"weight\"\n  ]\n}"
+                  }
+                },
+                "response": {
+                  "statusCode": 200,
+                  "statusText": "OK",
+                  "headers": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": {
+                    "type": "json",
+                    "content": "{\n  \"user\": 1,\n  \"height\": 168,\n  \"weight\": 44\n}",
+                    "$type": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"user\": {\n      \"type\": \"integer\"\n    },\n    \"height\": {\n      \"type\": \"integer\"\n    },\n    \"weight\": {\n      \"type\": \"integer\"\n    }\n  },\n  \"required\": [\n    \"user\",\n    \"height\",\n    \"weight\"\n  ]\n}"
+                  }
+                }
+              },
+              {
+                "name": "None",
+                "$kind": "http-example",
+                "request": {
+                  "url": "{{baseUrl}}/v1",
+                  "method": "POST",
+                  "headers": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    },
+                    {
+                      "key": "Accept",
+                      "value": "application/json"
+                    }
+                  ],
+                  "queryParams": [],
+                  "pathVariables": [],
+                  "body": {
+                    "type": "json",
+                    "content": "{\n  \"includedFields\": [\n    \"user\"\n  ]\n}"
+                  }
+                },
+                "response": {
+                  "statusCode": 200,
+                  "statusText": "OK",
+                  "headers": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": {
+                    "type": "json",
+                    "content": "{\n  \"user\": 1\n}",
+                    "$type": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"user\": {\n      \"type\": \"integer\"\n    },\n    \"height\": {\n      \"type\": \"integer\"\n    },\n    \"weight\": {\n      \"type\": \"integer\"\n    }\n  },\n  \"required\": [\n    \"user\",\n    \"height\",\n    \"weight\"\n  ]\n}"
+                  }
+                }
+              },
+              {
+                "name": "None",
+                "$kind": "http-example",
+                "request": {
+                  "url": "{{baseUrl}}/v1",
+                  "method": "POST",
+                  "headers": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    },
+                    {
+                      "key": "Accept",
+                      "value": "application/json"
+                    }
+                  ],
+                  "queryParams": [],
+                  "pathVariables": [],
+                  "body": {
+                    "type": "json",
+                    "content": "{\n  \"includedFields\": [\n    \"user\",\n    \"height\"\n  ]\n}"
+                  }
+                },
+                "response": {
+                  "statusCode": 200,
+                  "statusText": "OK",
+                  "headers": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": {
+                    "type": "json",
+                    "content": "{\n  \"user\": 1,\n  \"height\": 168\n}",
+                    "$type": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"user\": {\n      \"type\": \"integer\"\n    },\n    \"height\": {\n      \"type\": \"integer\"\n    },\n    \"weight\": {\n      \"type\": \"integer\"\n    }\n  },\n  \"required\": [\n    \"user\",\n    \"height\",\n    \"weight\"\n  ]\n}"
+                  }
+                }
+              }
+            ],
+            "settings": {},
+            "scripts": []
+          }
+        ]
+      }
+    ]
+  },
+  "expected": {
+    "name": "New Collection",
+    "description": "None",
+    "$kind": "collection",
+    "variables": [
+      {
+        "key": "baseUrl",
+        "value": "/",
+        "secret": false
+      }
+    ],
+    "scripts": [],
+    "items": [
+      {
+        "name": "v1",
+        "description": "",
+        "$kind": "collection",
+        "scripts": [],
+        "items": [
+          {
+            "name": "/v1",
+            "description": "",
+            "url": "{{baseUrl}}/v1",
+            "method": "POST",
+            "headers": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "queryParams": [],
+            "pathVariables": [],
+            "body": {
+              "type": "json",
+              "content": "{\n  \"includedFields\": [\n    \"user\",\n    \"height\",\n    \"weight\"\n  ]\n}",
+              "$type": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"includedFields\": {\n      \"type\": \"array\"\n    }\n  }\n}"
+            },
+            "$kind": "http-request",
+            "examples": [
+              {
+                "name": "None",
+                "$kind": "http-example",
+                "request": {
+                  "url": "{{baseUrl}}/v1",
+                  "method": "POST",
+                  "headers": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    },
+                    {
+                      "key": "Accept",
+                      "value": "application/json"
+                    }
+                  ],
+                  "queryParams": [],
+                  "pathVariables": [],
+                  "body": {
+                    "type": "json",
+                    "content": "{\n  \"includedFields\": [\n    \"user\",\n    \"height\",\n    \"weight\"\n  ]\n}"
+                  }
+                },
+                "response": {
+                  "statusCode": 200,
+                  "statusText": "OK",
+                  "headers": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": {
+                    "type": "json",
+                    "content": "{\n  \"user\": 1,\n  \"height\": 168,\n  \"weight\": 44\n}",
+                    "$type": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"user\": {\n      \"type\": \"integer\"\n    },\n    \"height\": {\n      \"type\": \"integer\"\n    },\n    \"weight\": {\n      \"type\": \"integer\"\n    }\n  },\n  \"required\": [\n    \"user\",\n    \"height\",\n    \"weight\"\n  ]\n}"
+                  }
+                }
+              },
+              {
+                "name": "None",
+                "$kind": "http-example",
+                "request": {
+                  "url": "{{baseUrl}}/v1",
+                  "method": "POST",
+                  "headers": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    },
+                    {
+                      "key": "Accept",
+                      "value": "application/json"
+                    }
+                  ],
+                  "queryParams": [],
+                  "pathVariables": [],
+                  "body": {
+                    "type": "json",
+                    "content": "{\n  \"includedFields\": [\n    \"user\"\n  ]\n}"
+                  }
+                },
+                "response": {
+                  "statusCode": 200,
+                  "statusText": "OK",
+                  "headers": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": {
+                    "type": "json",
+                    "content": "{\n  \"user\": 1\n}",
+                    "$type": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"user\": {\n      \"type\": \"integer\"\n    },\n    \"height\": {\n      \"type\": \"integer\"\n    },\n    \"weight\": {\n      \"type\": \"integer\"\n    }\n  },\n  \"required\": [\n    \"user\",\n    \"height\",\n    \"weight\"\n  ]\n}"
+                  }
+                }
+              },
+              {
+                "name": "None",
+                "$kind": "http-example",
+                "request": {
+                  "url": "{{baseUrl}}/v1",
+                  "method": "POST",
+                  "headers": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    },
+                    {
+                      "key": "Accept",
+                      "value": "application/json"
+                    }
+                  ],
+                  "queryParams": [],
+                  "pathVariables": [],
+                  "body": {
+                    "type": "json",
+                    "content": "{\n  \"includedFields\": [\n    \"user\",\n    \"height\"\n  ]\n}"
+                  }
+                },
+                "response": {
+                  "statusCode": 200,
+                  "statusText": "OK",
+                  "headers": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": {
+                    "type": "json",
+                    "content": "{\n  \"user\": 1,\n  \"height\": 168\n}",
+                    "$type": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"user\": {\n      \"type\": \"integer\"\n    },\n    \"height\": {\n      \"type\": \"integer\"\n    },\n    \"weight\": {\n      \"type\": \"integer\"\n    }\n  },\n  \"required\": [\n    \"user\",\n    \"height\",\n    \"weight\"\n  ]\n}"
+                  }
+                }
+              }
+            ],
+            "scripts": []
+          }
+        ]
+      }
+    ]
+  }
+}

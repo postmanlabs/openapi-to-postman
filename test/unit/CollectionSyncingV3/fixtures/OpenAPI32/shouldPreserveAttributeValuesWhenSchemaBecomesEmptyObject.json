@@ -1,0 +1,364 @@
+{
+  "name": "should preserve values of keys when schema becomes empty object during collection syncing",
+  "specificationType": "OPENAPI:3.2",
+  "source": {
+    "fixture": "OpenAPI32/shouldPreserveAttributeValuesWhenSchemaBecomesEmptyObject",
+    "serviceCommit": "0891be98"
+  },
+  "transforms": [
+    "v2-only-raw-header-family-dropped"
+  ],
+  "syncOptions": {},
+  "syncAllCollectionVariables": false,
+  "stored": {
+    "id": "000000000000000000000001",
+    "name": "Preference Values Test",
+    "description": "",
+    "$kind": "collection",
+    "variables": [
+      {
+        "key": "baseUrl",
+        "value": "{{baseUrl}}",
+        "secret": false
+      }
+    ],
+    "items": [
+      {
+        "name": "users",
+        "$kind": "collection",
+        "items": [
+          {
+            "name": "{userId}",
+            "$kind": "collection",
+            "items": [
+              {
+                "name": "preferences",
+                "$kind": "collection",
+                "items": [
+                  {
+                    "name": "Update user preferences",
+                    "url": "{{baseUrl}}/users/:userId/preferences",
+                    "method": "PUT",
+                    "headers": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      },
+                      {
+                        "key": "Accept",
+                        "value": "application/json"
+                      }
+                    ],
+                    "pathVariables": [
+                      {
+                        "key": "userId",
+                        "value": "user123",
+                        "description": "The unique identifier of the user"
+                      }
+                    ],
+                    "body": {
+                      "type": "json",
+                      "content": "{\n  \"preference\": \"dark-mode\"\n}"
+                    },
+                    "$kind": "http-request",
+                    "examples": [
+                      {
+                        "name": "User preferences updated successfully",
+                        "$kind": "http-example",
+                        "request": {
+                          "url": "{{baseUrl}}/users/:userId/preferences",
+                          "method": "PUT",
+                          "headers": [
+                            {
+                              "key": "Content-Type",
+                              "value": "application/json"
+                            },
+                            {
+                              "key": "Accept",
+                              "value": "application/json"
+                            }
+                          ],
+                          "queryParams": [],
+                          "pathVariables": [
+                            {
+                              "key": "userId",
+                              "value": "user123"
+                            }
+                          ],
+                          "body": {
+                            "type": "json",
+                            "content": "{\n  \"preference\": \"dark-mode\"\n}"
+                          }
+                        },
+                        "response": {
+                          "statusCode": 200,
+                          "statusText": "OK",
+                          "headers": [
+                            {
+                              "key": "Content-Type",
+                              "value": "application/json"
+                            }
+                          ],
+                          "body": {
+                            "type": "json",
+                            "content": "{\n  \"preference\": \"dark-mode\",\n  \"message\": \"Preferences updated successfully\"\n}"
+                          }
+                        },
+                        "id": "000000000000000000000006"
+                      }
+                    ],
+                    "id": "000000000000000000000005"
+                  }
+                ],
+                "id": "000000000000000000000004"
+              }
+            ],
+            "id": "000000000000000000000003"
+          }
+        ],
+        "id": "000000000000000000000002"
+      }
+    ]
+  },
+  "latest": {
+    "name": "New Collection",
+    "description": "",
+    "$kind": "collection",
+    "variables": [
+      {
+        "key": "baseUrl",
+        "value": "{{baseUrl}}",
+        "secret": false
+      }
+    ],
+    "scripts": [],
+    "items": [
+      {
+        "name": "users",
+        "description": "",
+        "$kind": "collection",
+        "scripts": [],
+        "items": [
+          {
+            "name": "{userId}",
+            "description": "",
+            "$kind": "collection",
+            "scripts": [],
+            "items": [
+              {
+                "name": "preferences",
+                "description": "",
+                "$kind": "collection",
+                "scripts": [],
+                "items": [
+                  {
+                    "name": "Update user preferences",
+                    "description": "",
+                    "url": "{{baseUrl}}/users/:userId/preferences",
+                    "method": "PUT",
+                    "headers": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      },
+                      {
+                        "key": "Accept",
+                        "value": "application/json"
+                      }
+                    ],
+                    "queryParams": [],
+                    "pathVariables": [
+                      {
+                        "key": "userId",
+                        "value": "<string>",
+                        "disabled": false,
+                        "description": "The unique identifier of the user",
+                        "$type": "{\"type\":\"object\",\"properties\":{\"value\":{\"type\":\"string\",\"default\":\"<string>\"}},\"required\":[\"value\"]}"
+                      }
+                    ],
+                    "body": {
+                      "type": "json",
+                      "content": "{\n  \"preference\": {}\n}",
+                      "$type": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"preference\": {\n      \"type\": \"object\"\n    }\n  }\n}"
+                    },
+                    "$kind": "http-request",
+                    "examples": [
+                      {
+                        "name": "User preferences updated successfully",
+                        "$kind": "http-example",
+                        "request": {
+                          "url": "{{baseUrl}}/users/:userId/preferences",
+                          "method": "PUT",
+                          "headers": [
+                            {
+                              "key": "Content-Type",
+                              "value": "application/json"
+                            },
+                            {
+                              "key": "Accept",
+                              "value": "application/json"
+                            }
+                          ],
+                          "queryParams": [],
+                          "pathVariables": [
+                            {
+                              "key": "userId",
+                              "value": "<string>",
+                              "disabled": false,
+                              "description": "The unique identifier of the user"
+                            }
+                          ],
+                          "body": {
+                            "type": "json",
+                            "content": "{\n  \"preference\": {}\n}"
+                          }
+                        },
+                        "response": {
+                          "statusCode": 200,
+                          "statusText": "OK",
+                          "headers": [
+                            {
+                              "key": "Content-Type",
+                              "value": "application/json"
+                            }
+                          ],
+                          "body": {
+                            "type": "json",
+                            "content": "{\n  \"preference\": {},\n  \"message\": \"<string>\"\n}",
+                            "$type": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"preference\": {\n      \"type\": \"object\"\n    },\n    \"message\": {\n      \"type\": \"string\"\n    }\n  }\n}"
+                          }
+                        }
+                      }
+                    ],
+                    "settings": {},
+                    "scripts": []
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "expected": {
+    "name": "Preference Values Test",
+    "description": "",
+    "$kind": "collection",
+    "variables": [
+      {
+        "key": "baseUrl",
+        "value": "{{baseUrl}}",
+        "secret": false
+      }
+    ],
+    "scripts": [],
+    "items": [
+      {
+        "name": "users",
+        "description": "",
+        "$kind": "collection",
+        "scripts": [],
+        "items": [
+          {
+            "name": "{userId}",
+            "description": "",
+            "$kind": "collection",
+            "scripts": [],
+            "items": [
+              {
+                "name": "preferences",
+                "description": "",
+                "$kind": "collection",
+                "scripts": [],
+                "items": [
+                  {
+                    "name": "Update user preferences",
+                    "description": "",
+                    "url": "{{baseUrl}}/users/:userId/preferences",
+                    "method": "PUT",
+                    "headers": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      },
+                      {
+                        "key": "Accept",
+                        "value": "application/json"
+                      }
+                    ],
+                    "queryParams": [],
+                    "pathVariables": [
+                      {
+                        "key": "userId",
+                        "value": "user123",
+                        "disabled": false,
+                        "description": "The unique identifier of the user",
+                        "$type": "{\"type\":\"object\",\"properties\":{\"value\":{\"type\":\"string\",\"default\":\"<string>\"}},\"required\":[\"value\"]}"
+                      }
+                    ],
+                    "body": {
+                      "type": "json",
+                      "content": "{\n  \"preference\": \"dark-mode\"\n}",
+                      "$type": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"preference\": {\n      \"type\": \"object\"\n    }\n  }\n}"
+                    },
+                    "$kind": "http-request",
+                    "examples": [
+                      {
+                        "name": "User preferences updated successfully",
+                        "$kind": "http-example",
+                        "request": {
+                          "url": "{{baseUrl}}/users/:userId/preferences",
+                          "method": "PUT",
+                          "headers": [
+                            {
+                              "key": "Content-Type",
+                              "value": "application/json"
+                            },
+                            {
+                              "key": "Accept",
+                              "value": "application/json"
+                            }
+                          ],
+                          "queryParams": [],
+                          "pathVariables": [
+                            {
+                              "key": "userId",
+                              "value": "user123",
+                              "disabled": false,
+                              "description": "The unique identifier of the user"
+                            }
+                          ],
+                          "body": {
+                            "type": "json",
+                            "content": "{\n  \"preference\": \"dark-mode\"\n}"
+                          }
+                        },
+                        "response": {
+                          "statusCode": 200,
+                          "statusText": "OK",
+                          "headers": [
+                            {
+                              "key": "Content-Type",
+                              "value": "application/json"
+                            }
+                          ],
+                          "body": {
+                            "type": "json",
+                            "content": "{\n  \"preference\": \"dark-mode\",\n  \"message\": \"Preferences updated successfully\"\n}",
+                            "$type": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"preference\": {\n      \"type\": \"object\"\n    },\n    \"message\": {\n      \"type\": \"string\"\n    }\n  }\n}"
+                          }
+                        }
+                      }
+                    ],
+                    "scripts": []
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

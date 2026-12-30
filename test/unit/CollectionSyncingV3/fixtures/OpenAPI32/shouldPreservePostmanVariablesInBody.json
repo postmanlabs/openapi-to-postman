@@ -1,0 +1,276 @@
+{
+  "name": "should preserve bare, quoted and in-string (Bearer) Postman variables in the request body while syncing",
+  "specificationType": "OPENAPI:3.2",
+  "source": {
+    "fixture": "OpenAPI32/shouldPreservePostmanVariablesInBody",
+    "serviceCommit": "0891be98"
+  },
+  "transforms": [
+    "v2-only-raw-header-family-dropped"
+  ],
+  "syncOptions": {
+    "syncExamples": false
+  },
+  "syncAllCollectionVariables": false,
+  "stored": {
+    "id": "000000000000000000000001",
+    "name": "Env Var Preservation",
+    "description": "",
+    "$kind": "collection",
+    "variables": [
+      {
+        "key": "baseUrl",
+        "value": "https://api.example.com",
+        "secret": false
+      }
+    ],
+    "items": [
+      {
+        "name": "customers",
+        "$kind": "collection",
+        "items": [
+          {
+            "name": "Create customer",
+            "url": "{{baseUrl}}/customers",
+            "method": "POST",
+            "headers": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "type": "json",
+              "content": "{\n  \"customer_id\": {{customer_id}},\n  \"driver_id\": \"{{driver_id}}\",\n  \"authorization\": \"Bearer {{token}}\",\n  \"metadata\": {\n    \"trace_id\": {{trace_id}},\n    \"source\": \"{{source_system}}\"\n  }\n}"
+            },
+            "$kind": "http-request",
+            "examples": [
+              {
+                "name": "Created",
+                "$kind": "http-example",
+                "request": {
+                  "url": "{{baseUrl}}/customers",
+                  "method": "POST",
+                  "headers": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    },
+                    {
+                      "key": "Accept",
+                      "value": "application/json"
+                    }
+                  ],
+                  "queryParams": [],
+                  "pathVariables": [],
+                  "body": {
+                    "type": "json",
+                    "content": "{\n  \"customer_id\": {{customer_id}},\n  \"driver_id\": \"{{driver_id}}\",\n  \"authorization\": \"Bearer {{token}}\",\n  \"metadata\": {\n    \"trace_id\": {{trace_id}},\n    \"source\": \"{{source_system}}\"\n  }\n}"
+                  }
+                },
+                "response": {
+                  "statusCode": 200,
+                  "statusText": "OK",
+                  "headers": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": {
+                    "type": "json",
+                    "content": "{\n  \"status\": \"ok\"\n}"
+                  }
+                },
+                "id": "000000000000000000000004"
+              }
+            ],
+            "settings": {},
+            "id": "000000000000000000000003"
+          }
+        ],
+        "id": "000000000000000000000002"
+      }
+    ]
+  },
+  "latest": {
+    "name": "New Collection",
+    "description": "",
+    "$kind": "collection",
+    "variables": [
+      {
+        "key": "baseUrl",
+        "value": "https://api.example.com",
+        "secret": false
+      }
+    ],
+    "scripts": [],
+    "items": [
+      {
+        "name": "customers",
+        "description": "",
+        "$kind": "collection",
+        "scripts": [],
+        "items": [
+          {
+            "name": "Create customer",
+            "description": "",
+            "url": "{{baseUrl}}/customers",
+            "method": "POST",
+            "headers": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "queryParams": [],
+            "pathVariables": [],
+            "body": {
+              "type": "json",
+              "content": "{\n  \"customer_id\": \"gen-id\",\n  \"driver_id\": \"gen-driver\",\n  \"authorization\": \"Bearer gen-token\",\n  \"metadata\": {\n    \"trace_id\": \"gen-trace\",\n    \"source\": \"gen-source\"\n  },\n  \"note\": \"from-spec\"\n}"
+            },
+            "$kind": "http-request",
+            "examples": [
+              {
+                "name": "Created",
+                "$kind": "http-example",
+                "request": {
+                  "url": "{{baseUrl}}/customers",
+                  "method": "POST",
+                  "headers": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    },
+                    {
+                      "key": "Accept",
+                      "value": "application/json"
+                    }
+                  ],
+                  "queryParams": [],
+                  "pathVariables": [],
+                  "body": {
+                    "type": "json",
+                    "content": "{\n  \"customer_id\": \"gen-id\",\n  \"driver_id\": \"gen-driver\",\n  \"authorization\": \"Bearer gen-token\",\n  \"metadata\": {\n    \"trace_id\": \"gen-trace\",\n    \"source\": \"gen-source\"\n  },\n  \"note\": \"from-spec\"\n}"
+                  }
+                },
+                "response": {
+                  "statusCode": 200,
+                  "statusText": "OK",
+                  "headers": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": {
+                    "type": "json",
+                    "content": "{\n  \"status\": \"ok\"\n}"
+                  }
+                }
+              }
+            ],
+            "settings": {},
+            "scripts": []
+          }
+        ]
+      }
+    ]
+  },
+  "expected": {
+    "name": "Env Var Preservation",
+    "description": "",
+    "$kind": "collection",
+    "variables": [
+      {
+        "key": "baseUrl",
+        "value": "https://api.example.com",
+        "secret": false
+      }
+    ],
+    "scripts": [],
+    "items": [
+      {
+        "name": "customers",
+        "description": "",
+        "$kind": "collection",
+        "scripts": [],
+        "items": [
+          {
+            "name": "Create customer",
+            "description": "",
+            "url": "{{baseUrl}}/customers",
+            "method": "POST",
+            "headers": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "queryParams": [],
+            "pathVariables": [],
+            "body": {
+              "type": "json",
+              "content": "{\n  \"customer_id\": {{customer_id}},\n  \"driver_id\": \"{{driver_id}}\",\n  \"authorization\": \"Bearer {{token}}\",\n  \"metadata\": {\n    \"trace_id\": {{trace_id}},\n    \"source\": \"{{source_system}}\"\n  },\n  \"note\": \"from-spec\"\n}"
+            },
+            "$kind": "http-request",
+            "examples": [
+              {
+                "name": "Created",
+                "$kind": "http-example",
+                "request": {
+                  "url": "{{baseUrl}}/customers",
+                  "method": "POST",
+                  "headers": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    },
+                    {
+                      "key": "Accept",
+                      "value": "application/json"
+                    }
+                  ],
+                  "queryParams": [],
+                  "pathVariables": [],
+                  "body": {
+                    "type": "json",
+                    "content": "{\n  \"customer_id\": {{customer_id}},\n  \"driver_id\": \"{{driver_id}}\",\n  \"authorization\": \"Bearer {{token}}\",\n  \"metadata\": {\n    \"trace_id\": {{trace_id}},\n    \"source\": \"{{source_system}}\"\n  },\n  \"note\": \"from-spec\"\n}"
+                  }
+                },
+                "response": {
+                  "statusCode": 200,
+                  "statusText": "OK",
+                  "headers": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": {
+                    "type": "json",
+                    "content": "{\n  \"status\": \"ok\"\n}"
+                  }
+                }
+              }
+            ],
+            "settings": {},
+            "scripts": []
+          }
+        ]
+      }
+    ]
+  }
+}

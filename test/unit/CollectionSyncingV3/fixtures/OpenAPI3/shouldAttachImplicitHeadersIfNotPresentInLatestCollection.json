@@ -1,0 +1,823 @@
+{
+  "name": "should attach implicit headers if not present in latest collection",
+  "specificationType": "OPENAPI:3.0",
+  "source": {
+    "fixture": "OpenAPI3/shouldAttachImplicitHeadersIfNotPresentInLatestCollection",
+    "serviceCommit": "0891be98"
+  },
+  "transforms": [
+    "v2-only-raw-header-family-dropped"
+  ],
+  "syncOptions": {},
+  "syncAllCollectionVariables": false,
+  "stored": {
+    "id": "000000000000000000000001",
+    "name": "testing urlEncoded coll",
+    "description": "some-desc-updated",
+    "$kind": "collection",
+    "variables": [
+      {
+        "key": "baseUrl",
+        "value": "https://testing1.com",
+        "secret": false
+      }
+    ],
+    "items": [
+      {
+        "name": "req1",
+        "$kind": "collection",
+        "items": [
+          {
+            "name": "req1",
+            "url": "{{baseUrl}}/req1/?qp1=string",
+            "method": "POST",
+            "headers": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/x-www-form-urlencoded"
+              }
+            ],
+            "queryParams": [
+              {
+                "key": "qp1",
+                "value": "string",
+                "description": "desc1"
+              }
+            ],
+            "body": {
+              "type": "json",
+              "content": "{\n  \"key1\": \"string\"\n}"
+            },
+            "$kind": "http-request",
+            "examples": [
+              {
+                "name": "200 request",
+                "$kind": "http-example",
+                "request": {
+                  "url": "{{baseUrl}}/req1/?qp1=string",
+                  "method": "POST",
+                  "headers": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    },
+                    {
+                      "key": "Accept",
+                      "value": "application/x-www-form-urlencoded"
+                    }
+                  ],
+                  "queryParams": [
+                    {
+                      "key": "qp1",
+                      "value": "string",
+                      "description": "desc1"
+                    }
+                  ],
+                  "pathVariables": [],
+                  "body": {
+                    "type": "json",
+                    "content": "{\n  \"key1\": \"string\"\n}"
+                  }
+                },
+                "response": {
+                  "statusCode": 200,
+                  "statusText": "OK",
+                  "headers": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/x-www-form-urlencoded"
+                    }
+                  ],
+                  "body": {
+                    "type": "text",
+                    "content": "string"
+                  }
+                },
+                "id": "000000000000000000000004"
+              }
+            ],
+            "id": "000000000000000000000003"
+          }
+        ],
+        "id": "000000000000000000000002"
+      },
+      {
+        "name": "req2",
+        "$kind": "collection",
+        "items": [
+          {
+            "name": "req2",
+            "url": "{{baseUrl}}/req2/?qp2=string",
+            "method": "POST",
+            "headers": [
+              {
+                "key": "x-header-value",
+                "value": "string"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/x-www-form-urlencoded"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "queryParams": [
+              {
+                "key": "qp2",
+                "value": "string",
+                "description": "desc2"
+              }
+            ],
+            "body": {
+              "type": "urlencoded",
+              "content": [
+                {
+                  "key": "ayush",
+                  "value": "string"
+                }
+              ]
+            },
+            "$kind": "http-request",
+            "examples": [
+              {
+                "name": "a desc is here for urlEncoded",
+                "$kind": "http-example",
+                "request": {
+                  "url": "{{baseUrl}}/req2/?qp2=string",
+                  "method": "POST",
+                  "headers": [
+                    {
+                      "key": "x-header-value",
+                      "value": "string"
+                    },
+                    {
+                      "key": "Content-Type",
+                      "value": "application/x-www-form-urlencoded"
+                    },
+                    {
+                      "key": "Accept",
+                      "value": "application/json"
+                    }
+                  ],
+                  "queryParams": [
+                    {
+                      "key": "qp2",
+                      "value": "string",
+                      "description": "desc2"
+                    }
+                  ],
+                  "pathVariables": [],
+                  "body": {
+                    "type": "urlencoded",
+                    "content": [
+                      {
+                        "key": "ayush",
+                        "value": "string"
+                      }
+                    ]
+                  }
+                },
+                "response": {
+                  "statusCode": 200,
+                  "statusText": "OK",
+                  "headers": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": {
+                    "type": "json",
+                    "content": "{\n  \"status\": \"success\"\n}"
+                  }
+                },
+                "id": "000000000000000000000007"
+              }
+            ],
+            "id": "000000000000000000000006"
+          }
+        ],
+        "id": "000000000000000000000005"
+      },
+      {
+        "name": "req3",
+        "$kind": "collection",
+        "items": [
+          {
+            "name": "req3",
+            "url": "{{baseUrl}}/req3/",
+            "method": "POST",
+            "headers": [
+              {
+                "key": "Content-Type",
+                "value": "application/x-www-form-urlencoded"
+              }
+            ],
+            "body": {
+              "type": "urlencoded",
+              "content": [
+                {
+                  "key": "foo",
+                  "value": "string"
+                }
+              ]
+            },
+            "$kind": "http-request",
+            "examples": [
+              {
+                "name": "a desc is here for req3 formUrlEncoded without params",
+                "$kind": "http-example",
+                "request": {
+                  "url": "{{baseUrl}}/req3/",
+                  "method": "POST",
+                  "headers": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/x-www-form-urlencoded"
+                    }
+                  ],
+                  "queryParams": [],
+                  "pathVariables": [],
+                  "body": {
+                    "type": "urlencoded",
+                    "content": [
+                      {
+                        "key": "foo",
+                        "value": "string"
+                      }
+                    ]
+                  }
+                },
+                "response": {
+                  "statusCode": 200,
+                  "statusText": "OK",
+                  "headers": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": {
+                    "type": "json",
+                    "content": "{\n  \"status\": \"ok\"\n}"
+                  }
+                },
+                "id": "000000000000000000000010"
+              }
+            ],
+            "id": "000000000000000000000009"
+          }
+        ],
+        "id": "000000000000000000000008"
+      }
+    ]
+  },
+  "latest": {
+    "name": "New Collection",
+    "description": "some-desc-updated-again",
+    "$kind": "collection",
+    "variables": [
+      {
+        "key": "baseUrl",
+        "value": "https://testing1.com",
+        "secret": false
+      }
+    ],
+    "scripts": [],
+    "items": [
+      {
+        "name": "req1",
+        "description": "",
+        "$kind": "collection",
+        "scripts": [],
+        "items": [
+          {
+            "name": "req1",
+            "description": "",
+            "url": "{{baseUrl}}/req1/?qp1=string",
+            "method": "POST",
+            "headers": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "queryParams": [
+              {
+                "key": "qp1",
+                "value": "string",
+                "description": "desc1",
+                "disabled": false,
+                "$type": "string"
+              }
+            ],
+            "pathVariables": [],
+            "body": {
+              "type": "json",
+              "content": "{\n  \"key1\": \"string\"\n}",
+              "$type": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"key1\": {\n      \"type\": \"string\"\n    }\n  }\n}"
+            },
+            "$kind": "http-request",
+            "examples": [
+              {
+                "name": "200 request",
+                "$kind": "http-example",
+                "request": {
+                  "url": "{{baseUrl}}/req1/?qp1=string",
+                  "method": "POST",
+                  "headers": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "queryParams": [
+                    {
+                      "key": "qp1",
+                      "value": "string",
+                      "description": "desc1",
+                      "disabled": false
+                    }
+                  ],
+                  "pathVariables": [],
+                  "body": {
+                    "type": "json",
+                    "content": "{\n  \"key1\": \"string\"\n}"
+                  }
+                },
+                "response": {
+                  "statusCode": 200,
+                  "statusText": "OK",
+                  "headers": [],
+                  "body": {
+                    "type": "text",
+                    "content": ""
+                  }
+                }
+              }
+            ],
+            "settings": {},
+            "scripts": []
+          }
+        ]
+      },
+      {
+        "name": "req2",
+        "description": "",
+        "$kind": "collection",
+        "scripts": [],
+        "items": [
+          {
+            "name": "req2",
+            "description": "",
+            "url": "{{baseUrl}}/req2/?qp2=string",
+            "method": "POST",
+            "headers": [
+              {
+                "key": "x-header-value",
+                "value": "string",
+                "disabled": false,
+                "$type": "string"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "queryParams": [
+              {
+                "key": "qp2",
+                "value": "string",
+                "description": "desc2",
+                "disabled": false,
+                "$type": "string"
+              }
+            ],
+            "pathVariables": [],
+            "body": {
+              "type": "text",
+              "content": ""
+            },
+            "$kind": "http-request",
+            "examples": [
+              {
+                "name": "a desc is here for urlEncoded",
+                "$kind": "http-example",
+                "request": {
+                  "url": "{{baseUrl}}/req2/?qp2=string",
+                  "method": "POST",
+                  "headers": [
+                    {
+                      "key": "x-header-value",
+                      "value": "string",
+                      "disabled": false
+                    },
+                    {
+                      "key": "Accept",
+                      "value": "application/json"
+                    }
+                  ],
+                  "queryParams": [
+                    {
+                      "key": "qp2",
+                      "value": "string",
+                      "description": "desc2",
+                      "disabled": false
+                    }
+                  ],
+                  "pathVariables": [],
+                  "body": {
+                    "type": "text",
+                    "content": ""
+                  }
+                },
+                "response": {
+                  "statusCode": 200,
+                  "statusText": "OK",
+                  "headers": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": {
+                    "type": "json",
+                    "content": "{\n  \"status\": \"success\"\n}",
+                    "$type": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"status\": {\n      \"type\": \"string\",\n      \"example\": \"success\"\n    }\n  }\n}"
+                  }
+                }
+              }
+            ],
+            "settings": {},
+            "scripts": []
+          }
+        ]
+      },
+      {
+        "name": "req3",
+        "description": "",
+        "$kind": "collection",
+        "scripts": [],
+        "items": [
+          {
+            "name": "req3",
+            "description": "",
+            "url": "{{baseUrl}}/req3/",
+            "method": "POST",
+            "headers": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "queryParams": [],
+            "pathVariables": [],
+            "body": {
+              "type": "text",
+              "content": ""
+            },
+            "$kind": "http-request",
+            "examples": [
+              {
+                "name": "a desc is here for formUrlEncoded without params",
+                "$kind": "http-example",
+                "request": {
+                  "url": "{{baseUrl}}/req3/",
+                  "method": "POST",
+                  "headers": [
+                    {
+                      "key": "Accept",
+                      "value": "application/json"
+                    }
+                  ],
+                  "queryParams": [],
+                  "pathVariables": [],
+                  "body": {
+                    "type": "text",
+                    "content": ""
+                  }
+                },
+                "response": {
+                  "statusCode": 200,
+                  "statusText": "OK",
+                  "headers": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": {
+                    "type": "json",
+                    "content": "{\n  \"status\": \"ok\"\n}",
+                    "$type": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"status\": {\n      \"type\": \"string\",\n      \"example\": \"ok\"\n    }\n  }\n}"
+                  }
+                }
+              }
+            ],
+            "settings": {},
+            "scripts": []
+          }
+        ]
+      }
+    ]
+  },
+  "expected": {
+    "name": "testing urlEncoded coll",
+    "description": "some-desc-updated-again",
+    "$kind": "collection",
+    "variables": [
+      {
+        "key": "baseUrl",
+        "value": "https://testing1.com",
+        "secret": false
+      }
+    ],
+    "scripts": [],
+    "items": [
+      {
+        "name": "req1",
+        "description": "",
+        "$kind": "collection",
+        "scripts": [],
+        "items": [
+          {
+            "name": "req1",
+            "description": "",
+            "url": "{{baseUrl}}/req1/?qp1=string",
+            "method": "POST",
+            "headers": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/x-www-form-urlencoded"
+              }
+            ],
+            "queryParams": [
+              {
+                "key": "qp1",
+                "value": "string",
+                "description": "desc1",
+                "disabled": false,
+                "$type": "string"
+              }
+            ],
+            "pathVariables": [],
+            "body": {
+              "type": "json",
+              "content": "{\n  \"key1\": \"string\"\n}",
+              "$type": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"key1\": {\n      \"type\": \"string\"\n    }\n  }\n}"
+            },
+            "$kind": "http-request",
+            "examples": [
+              {
+                "name": "200 request",
+                "$kind": "http-example",
+                "request": {
+                  "url": "{{baseUrl}}/req1/?qp1=string",
+                  "method": "POST",
+                  "headers": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    },
+                    {
+                      "key": "Accept",
+                      "value": "application/x-www-form-urlencoded"
+                    }
+                  ],
+                  "queryParams": [
+                    {
+                      "key": "qp1",
+                      "value": "string",
+                      "description": "desc1",
+                      "disabled": false
+                    }
+                  ],
+                  "pathVariables": [],
+                  "body": {
+                    "type": "json",
+                    "content": "{\n  \"key1\": \"string\"\n}"
+                  }
+                },
+                "response": {
+                  "statusCode": 200,
+                  "statusText": "OK",
+                  "headers": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/x-www-form-urlencoded"
+                    }
+                  ],
+                  "body": {
+                    "type": "text",
+                    "content": "string"
+                  }
+                }
+              }
+            ],
+            "scripts": []
+          }
+        ]
+      },
+      {
+        "name": "req2",
+        "description": "",
+        "$kind": "collection",
+        "scripts": [],
+        "items": [
+          {
+            "name": "req2",
+            "description": "",
+            "url": "{{baseUrl}}/req2/?qp2=string",
+            "method": "POST",
+            "headers": [
+              {
+                "key": "x-header-value",
+                "value": "string",
+                "$type": "string"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/x-www-form-urlencoded"
+              }
+            ],
+            "queryParams": [
+              {
+                "key": "qp2",
+                "value": "string",
+                "description": "desc2",
+                "disabled": false,
+                "$type": "string"
+              }
+            ],
+            "pathVariables": [],
+            "body": {
+              "type": "urlencoded",
+              "content": [
+                {
+                  "key": "ayush",
+                  "value": "string"
+                }
+              ]
+            },
+            "$kind": "http-request",
+            "examples": [
+              {
+                "name": "a desc is here for urlEncoded",
+                "$kind": "http-example",
+                "request": {
+                  "url": "{{baseUrl}}/req2/?qp2=string",
+                  "method": "POST",
+                  "headers": [
+                    {
+                      "key": "x-header-value",
+                      "value": "string"
+                    },
+                    {
+                      "key": "Accept",
+                      "value": "application/json"
+                    },
+                    {
+                      "key": "Content-Type",
+                      "value": "application/x-www-form-urlencoded"
+                    }
+                  ],
+                  "queryParams": [
+                    {
+                      "key": "qp2",
+                      "value": "string",
+                      "description": "desc2",
+                      "disabled": false
+                    }
+                  ],
+                  "pathVariables": [],
+                  "body": {
+                    "type": "urlencoded",
+                    "content": [
+                      {
+                        "key": "ayush",
+                        "value": "string"
+                      }
+                    ]
+                  }
+                },
+                "response": {
+                  "statusCode": 200,
+                  "statusText": "OK",
+                  "headers": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": {
+                    "type": "json",
+                    "content": "{\n  \"status\": \"success\"\n}",
+                    "$type": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"status\": {\n      \"type\": \"string\",\n      \"example\": \"success\"\n    }\n  }\n}"
+                  }
+                }
+              }
+            ],
+            "scripts": []
+          }
+        ]
+      },
+      {
+        "name": "req3",
+        "description": "",
+        "$kind": "collection",
+        "scripts": [],
+        "items": [
+          {
+            "name": "req3",
+            "description": "",
+            "url": "{{baseUrl}}/req3/",
+            "method": "POST",
+            "headers": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/x-www-form-urlencoded"
+              }
+            ],
+            "queryParams": [],
+            "pathVariables": [],
+            "body": {
+              "type": "urlencoded",
+              "content": [
+                {
+                  "key": "foo",
+                  "value": "string"
+                }
+              ]
+            },
+            "$kind": "http-request",
+            "examples": [
+              {
+                "name": "a desc is here for formUrlEncoded without params",
+                "$kind": "http-example",
+                "request": {
+                  "url": "{{baseUrl}}/req3/",
+                  "method": "POST",
+                  "headers": [
+                    {
+                      "key": "Accept",
+                      "value": "application/json"
+                    },
+                    {
+                      "key": "Content-Type",
+                      "value": "application/x-www-form-urlencoded"
+                    }
+                  ],
+                  "queryParams": [],
+                  "pathVariables": [],
+                  "body": {
+                    "type": "urlencoded",
+                    "content": [
+                      {
+                        "key": "foo",
+                        "value": "string"
+                      }
+                    ]
+                  }
+                },
+                "response": {
+                  "statusCode": 200,
+                  "statusText": "OK",
+                  "headers": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": {
+                    "type": "json",
+                    "content": "{\n  \"status\": \"ok\"\n}",
+                    "$type": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"status\": {\n      \"type\": \"string\",\n      \"example\": \"ok\"\n    }\n  }\n}"
+                  }
+                }
+              }
+            ],
+            "scripts": []
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,705 @@
+{
+  "name": "should preserve user-added collection variables and request scripts",
+  "specificationType": "RAML:1.0",
+  "source": {
+    "fixture": "RAML1/syncScenarios.js#userVariablesAndScripts",
+    "serviceCommit": "0891be98"
+  },
+  "transforms": [],
+  "syncOptions": {},
+  "syncAllCollectionVariables": true,
+  "stored": {
+    "id": "000000000000000000000001",
+    "name": "Pets API",
+    "description": "",
+    "$kind": "collection",
+    "variables": [
+      {
+        "key": "version",
+        "value": "v1",
+        "secret": false,
+        "description": "This is version of API schema."
+      },
+      {
+        "key": "baseUrl",
+        "value": "https://api.pets.com/{{version}}",
+        "secret": false
+      },
+      {
+        "key": "apiKey",
+        "value": "secret",
+        "secret": false
+      }
+    ],
+    "items": [
+      {
+        "name": "pets",
+        "$kind": "collection",
+        "items": [
+          {
+            "name": "{petId}",
+            "$kind": "collection",
+            "items": [
+              {
+                "name": "/pets/:petId",
+                "url": "{{baseUrl}}/pets/:petId",
+                "method": "GET",
+                "headers": [],
+                "pathVariables": [
+                  {
+                    "key": "petId",
+                    "value": "<string>"
+                  }
+                ],
+                "$kind": "http-request",
+                "examples": [
+                  {
+                    "name": "200",
+                    "$kind": "http-example",
+                    "request": {
+                      "url": "{{baseUrl}}/pets/:petId",
+                      "method": "GET",
+                      "headers": [],
+                      "queryParams": [],
+                      "pathVariables": [
+                        {
+                          "key": "petId",
+                          "value": "<string>"
+                        }
+                      ],
+                      "body": {
+                        "type": "none"
+                      }
+                    },
+                    "response": {
+                      "statusCode": 200,
+                      "statusText": "OK",
+                      "headers": [],
+                      "body": {
+                        "type": "text",
+                        "content": ""
+                      }
+                    },
+                    "id": "000000000000000000000005"
+                  }
+                ],
+                "id": "000000000000000000000004"
+              }
+            ],
+            "id": "000000000000000000000003"
+          },
+          {
+            "name": "/pets",
+            "url": "{{baseUrl}}/pets?limit=<integer>",
+            "method": "GET",
+            "headers": [],
+            "queryParams": [
+              {
+                "key": "limit",
+                "value": "<integer>"
+              }
+            ],
+            "$kind": "http-request",
+            "examples": [
+              {
+                "name": "200",
+                "$kind": "http-example",
+                "request": {
+                  "url": "{{baseUrl}}/pets?limit=<integer>",
+                  "method": "GET",
+                  "headers": [],
+                  "queryParams": [
+                    {
+                      "key": "limit",
+                      "value": "<integer>"
+                    }
+                  ],
+                  "pathVariables": [],
+                  "body": {
+                    "type": "none"
+                  }
+                },
+                "response": {
+                  "statusCode": 200,
+                  "statusText": "OK",
+                  "headers": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": {
+                    "type": "json",
+                    "content": "[\n  {\n    \"name\": \"Rex\"\n  }\n]"
+                  }
+                },
+                "id": "000000000000000000000007"
+              }
+            ],
+            "scripts": [
+              {
+                "type": "afterResponse",
+                "code": "pm.test(\"ok\", () => {});",
+                "language": "text/javascript"
+              }
+            ],
+            "id": "000000000000000000000006"
+          }
+        ],
+        "id": "000000000000000000000002"
+      },
+      {
+        "name": "owners",
+        "$kind": "collection",
+        "items": [
+          {
+            "name": "/owners",
+            "url": "{{baseUrl}}/owners",
+            "method": "GET",
+            "headers": [],
+            "$kind": "http-request",
+            "examples": [
+              {
+                "name": "200",
+                "$kind": "http-example",
+                "request": {
+                  "url": "{{baseUrl}}/owners",
+                  "method": "GET",
+                  "headers": [],
+                  "queryParams": [],
+                  "pathVariables": [],
+                  "body": {
+                    "type": "none"
+                  }
+                },
+                "response": {
+                  "statusCode": 200,
+                  "statusText": "OK",
+                  "headers": [],
+                  "body": {
+                    "type": "text",
+                    "content": ""
+                  }
+                },
+                "id": "000000000000000000000010"
+              }
+            ],
+            "id": "000000000000000000000009"
+          }
+        ],
+        "id": "000000000000000000000008"
+      }
+    ]
+  },
+  "latest": {
+    "name": "Pets API",
+    "description": "",
+    "$kind": "collection",
+    "variables": [
+      {
+        "key": "version",
+        "value": "v2",
+        "secret": false,
+        "description": "This is version of API schema."
+      },
+      {
+        "key": "region",
+        "value": "eu",
+        "secret": false,
+        "description": "Deployment region"
+      },
+      {
+        "key": "baseUrl",
+        "value": "https://api.pets.com/{{version}}/{{region}}",
+        "secret": false
+      }
+    ],
+    "scripts": [],
+    "items": [
+      {
+        "name": "pets",
+        "description": "",
+        "$kind": "collection",
+        "scripts": [],
+        "items": [
+          {
+            "name": "/pets",
+            "url": "{{baseUrl}}/pets?limit=<integer>&offset=<integer>",
+            "method": "GET",
+            "queryParams": [
+              {
+                "key": "limit",
+                "value": "<integer>"
+              },
+              {
+                "key": "offset",
+                "value": "<integer>"
+              }
+            ],
+            "pathVariables": [],
+            "body": {
+              "type": "text",
+              "content": ""
+            },
+            "$kind": "http-request",
+            "examples": [
+              {
+                "name": "200",
+                "$kind": "http-example",
+                "request": {
+                  "url": "{{baseUrl}}/pets?limit=<integer>&offset=<integer>",
+                  "method": "GET",
+                  "headers": [],
+                  "queryParams": [
+                    {
+                      "key": "limit",
+                      "value": "<integer>"
+                    },
+                    {
+                      "key": "offset",
+                      "value": "<integer>"
+                    }
+                  ],
+                  "pathVariables": [],
+                  "body": {
+                    "type": "text",
+                    "content": ""
+                  }
+                },
+                "response": {
+                  "statusCode": 200,
+                  "statusText": "OK",
+                  "headers": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": {
+                    "type": "json",
+                    "content": "[\n  {\n    \"name\": \"Rex\"\n  }\n]"
+                  }
+                }
+              },
+              {
+                "name": "404",
+                "$kind": "http-example",
+                "request": {
+                  "url": "{{baseUrl}}/pets?limit=<integer>&offset=<integer>",
+                  "method": "GET",
+                  "headers": [],
+                  "queryParams": [
+                    {
+                      "key": "limit",
+                      "value": "<integer>"
+                    },
+                    {
+                      "key": "offset",
+                      "value": "<integer>"
+                    }
+                  ],
+                  "pathVariables": [],
+                  "body": {
+                    "type": "text",
+                    "content": ""
+                  }
+                },
+                "response": {
+                  "statusCode": 404,
+                  "statusText": "Not Found",
+                  "headers": [],
+                  "body": {
+                    "type": "text",
+                    "content": ""
+                  }
+                }
+              }
+            ],
+            "scripts": []
+          },
+          {
+            "name": "/pets",
+            "url": "{{baseUrl}}/pets",
+            "method": "POST",
+            "queryParams": [],
+            "pathVariables": [],
+            "body": {
+              "type": "text",
+              "content": ""
+            },
+            "$kind": "http-request",
+            "examples": [
+              {
+                "name": "201",
+                "$kind": "http-example",
+                "request": {
+                  "url": "{{baseUrl}}/pets",
+                  "method": "POST",
+                  "headers": [],
+                  "queryParams": [],
+                  "pathVariables": [],
+                  "body": {
+                    "type": "text",
+                    "content": ""
+                  }
+                },
+                "response": {
+                  "statusCode": 201,
+                  "statusText": "Created",
+                  "headers": [],
+                  "body": {
+                    "type": "text",
+                    "content": ""
+                  }
+                }
+              }
+            ],
+            "scripts": []
+          },
+          {
+            "name": "{petId}",
+            "description": "",
+            "$kind": "collection",
+            "scripts": [],
+            "items": [
+              {
+                "name": "/pets/:petId",
+                "url": "{{baseUrl}}/pets/:petId",
+                "method": "GET",
+                "queryParams": [],
+                "pathVariables": [
+                  {
+                    "key": "petId",
+                    "value": "<string>"
+                  }
+                ],
+                "body": {
+                  "type": "text",
+                  "content": ""
+                },
+                "$kind": "http-request",
+                "examples": [
+                  {
+                    "name": "200",
+                    "$kind": "http-example",
+                    "request": {
+                      "url": "{{baseUrl}}/pets/:petId",
+                      "method": "GET",
+                      "headers": [],
+                      "queryParams": [],
+                      "pathVariables": [
+                        {
+                          "key": "petId",
+                          "value": "<string>"
+                        }
+                      ],
+                      "body": {
+                        "type": "text",
+                        "content": ""
+                      }
+                    },
+                    "response": {
+                      "statusCode": 200,
+                      "statusText": "OK",
+                      "headers": [],
+                      "body": {
+                        "type": "text",
+                        "content": ""
+                      }
+                    }
+                  }
+                ],
+                "scripts": []
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "expected": {
+    "name": "Pets API",
+    "description": "",
+    "$kind": "collection",
+    "variables": [
+      {
+        "key": "version",
+        "value": "v2",
+        "secret": false,
+        "description": "This is version of API schema."
+      },
+      {
+        "key": "baseUrl",
+        "value": "https://api.pets.com/{{version}}/{{region}}",
+        "secret": false
+      },
+      {
+        "key": "apiKey",
+        "value": "secret",
+        "secret": false
+      },
+      {
+        "key": "region",
+        "value": "eu",
+        "secret": false,
+        "description": "Deployment region"
+      }
+    ],
+    "scripts": [],
+    "items": [
+      {
+        "name": "pets",
+        "description": "",
+        "$kind": "collection",
+        "scripts": [],
+        "items": [
+          {
+            "name": "{petId}",
+            "description": "",
+            "$kind": "collection",
+            "scripts": [],
+            "items": [
+              {
+                "name": "/pets/:petId",
+                "url": "{{baseUrl}}/pets/:petId",
+                "method": "GET",
+                "queryParams": [],
+                "pathVariables": [
+                  {
+                    "key": "petId",
+                    "value": "<string>"
+                  }
+                ],
+                "body": {
+                  "type": "text",
+                  "content": ""
+                },
+                "$kind": "http-request",
+                "examples": [
+                  {
+                    "name": "200",
+                    "$kind": "http-example",
+                    "request": {
+                      "url": "{{baseUrl}}/pets/:petId",
+                      "method": "GET",
+                      "headers": [],
+                      "queryParams": [],
+                      "pathVariables": [
+                        {
+                          "key": "petId",
+                          "value": "<string>"
+                        }
+                      ],
+                      "body": {
+                        "type": "text",
+                        "content": ""
+                      }
+                    },
+                    "response": {
+                      "statusCode": 200,
+                      "statusText": "OK",
+                      "headers": [],
+                      "body": {
+                        "type": "text",
+                        "content": ""
+                      }
+                    }
+                  }
+                ],
+                "scripts": []
+              }
+            ]
+          },
+          {
+            "name": "/pets",
+            "url": "{{baseUrl}}/pets?limit=<integer>&offset=<integer>",
+            "method": "GET",
+            "queryParams": [
+              {
+                "key": "limit",
+                "value": "<integer>",
+                "disabled": false
+              },
+              {
+                "key": "offset",
+                "value": "<integer>"
+              }
+            ],
+            "pathVariables": [],
+            "body": {
+              "type": "text",
+              "content": ""
+            },
+            "$kind": "http-request",
+            "examples": [
+              {
+                "name": "200",
+                "$kind": "http-example",
+                "request": {
+                  "url": "{{baseUrl}}/pets?limit=<integer>&offset=<integer>",
+                  "method": "GET",
+                  "headers": [],
+                  "queryParams": [
+                    {
+                      "key": "limit",
+                      "value": "<integer>",
+                      "disabled": false
+                    },
+                    {
+                      "key": "offset",
+                      "value": "<integer>"
+                    }
+                  ],
+                  "pathVariables": [],
+                  "body": {
+                    "type": "text",
+                    "content": ""
+                  }
+                },
+                "response": {
+                  "statusCode": 200,
+                  "statusText": "OK",
+                  "headers": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": {
+                    "type": "json",
+                    "content": "[\n  {\n    \"name\": \"Rex\"\n  }\n]"
+                  }
+                }
+              },
+              {
+                "name": "404",
+                "$kind": "http-example",
+                "request": {
+                  "url": "{{baseUrl}}/pets?limit=<integer>&offset=<integer>",
+                  "method": "GET",
+                  "headers": [],
+                  "queryParams": [
+                    {
+                      "key": "limit",
+                      "value": "<integer>"
+                    },
+                    {
+                      "key": "offset",
+                      "value": "<integer>"
+                    }
+                  ],
+                  "pathVariables": [],
+                  "body": {
+                    "type": "text",
+                    "content": ""
+                  }
+                },
+                "response": {
+                  "statusCode": 404,
+                  "statusText": "Not Found",
+                  "headers": [],
+                  "body": {
+                    "type": "text",
+                    "content": ""
+                  }
+                }
+              }
+            ],
+            "scripts": [
+              {
+                "type": "afterResponse",
+                "code": "pm.test(\"ok\", () => {});",
+                "language": "text/javascript"
+              }
+            ]
+          },
+          {
+            "name": "/pets",
+            "url": "{{baseUrl}}/pets",
+            "method": "POST",
+            "queryParams": [],
+            "pathVariables": [],
+            "body": {
+              "type": "text",
+              "content": ""
+            },
+            "$kind": "http-request",
+            "examples": [
+              {
+                "name": "201",
+                "$kind": "http-example",
+                "request": {
+                  "url": "{{baseUrl}}/pets",
+                  "method": "POST",
+                  "headers": [],
+                  "queryParams": [],
+                  "pathVariables": [],
+                  "body": {
+                    "type": "text",
+                    "content": ""
+                  }
+                },
+                "response": {
+                  "statusCode": 201,
+                  "statusText": "Created",
+                  "headers": [],
+                  "body": {
+                    "type": "text",
+                    "content": ""
+                  }
+                }
+              }
+            ],
+            "scripts": []
+          }
+        ]
+      },
+      {
+        "name": "owners",
+        "$kind": "collection",
+        "scripts": [],
+        "items": [
+          {
+            "name": "/owners",
+            "url": "{{baseUrl}}/owners",
+            "method": "GET",
+            "queryParams": [],
+            "pathVariables": [],
+            "body": {
+              "type": "text",
+              "content": ""
+            },
+            "$kind": "http-request",
+            "examples": [
+              {
+                "name": "200",
+                "$kind": "http-example",
+                "request": {
+                  "url": "{{baseUrl}}/owners",
+                  "method": "GET",
+                  "headers": [],
+                  "queryParams": [],
+                  "pathVariables": [],
+                  "body": {
+                    "type": "text",
+                    "content": ""
+                  }
+                },
+                "response": {
+                  "statusCode": 200,
+                  "statusText": "OK",
+                  "headers": [],
+                  "body": {
+                    "type": "text",
+                    "content": ""
+                  }
+                }
+              }
+            ],
+            "scripts": []
+          }
+        ]
+      }
+    ]
+  }
+}
